@@ -185,6 +185,8 @@ input[type="range"] { accent-color: var(--accent); width: 100%; min-width: 0; ma
 .dlg { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .dlg h2 { margin: 0; font-size: 16px; }
 .dlg textarea { min-height: 260px; flex: 1 1 auto; font-size: 12px; }
+.dlg .basel { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dlg .basel input { flex: 1; min-width: 0; }
 .dlg .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dlg .msg { margin: 0; font-size: 13px; color: var(--muted); flex: 1 1 200px; }
 .card:not(.sized):not(.max) .tex { max-height: 340px; overflow: auto; }
@@ -475,6 +477,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
       <input id="ioPicker" type="file" accept=".json,application/json,text/plain" hidden>
       <button id="ioCopy" class="btn small" type="button">Copy text</button>
       <button id="ioLink" class="btn small" type="button">Copy share link</button>
+      <label class="basel">Link address <input id="ioBase" type="url" spellcheck="false" placeholder="https://your-site.com/page (empty = this page's own address)"></label>
       <button id="ioLoad" class="btn small primary" type="button">Load this text</button>
       <button id="ioClose" class="btn small" type="button">Close</button>
       <p id="ioMsg" class="msg" role="status"></p>
@@ -3705,7 +3708,7 @@ const els = {
   acts: $('acts'), actsErr: $('actsErr'), actBar: $('actBar'), actBtns: $('actBtns'), evLog: $('evLog'),
   secCard: $('secCard'), sec: $('sec'), secF: $('secF'), secM: $('secM'), secP: $('secP'), secS: $('secS'), secLn: $('secLn'), secX1: $('secX1'), secY1: $('secY1'), secX2: $('secX2'), secY2: $('secY2'), secPin: $('secPin'), secLegend: $('secLegend'),
   viewSeg: $('viewSeg'), zoomBtns: $('zoomBtns'), zin: $('zin'), zout: $('zout'),
-  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
+  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioBase: $('ioBase'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
   fields: $('fields'), fieldsErr: $('fieldsErr'), fieldBar: $('fieldBar'), fvSel: $('fvSel'), fvLayers: $('fvLayers'), fvScale: $('fvScale'), gpuOn: $('gpuOn'), gpuLag: $('gpuLag'), gpuNote: $('gpuNote'),
   edToggle: $('edToggle'), resetLayout: $('resetLayout'), layout: $('layout')
 };
@@ -5562,7 +5565,7 @@ function loadJSON(text) {
 function ioMsg(t, bad) { els.ioMsg.textContent = t; els.ioMsg.style.color = bad ? 'var(--bad)' : ''; }
 function openIO(open) {
   els.ioModal.hidden = !open;
-  if (open) { els.ioText.value = model ? saveJSON() : ''; ioMsg('Current system written below. Copy it to keep it.'); els.ioText.focus(); els.ioText.select(); }
+  if (open) { els.ioBase.value = baseGet(); els.ioText.value = model ? saveJSON() : ''; ioMsg('Current system written below. Copy it to keep it.'); els.ioText.focus(); els.ioText.select(); }
 }
 els.ioOpen.addEventListener('click', () => openIO(true));
 els.ioClose.addEventListener('click', () => openIO(false));
@@ -5573,7 +5576,9 @@ els.ioLoad.addEventListener('click', () => {
   if (id) { loadFromId(id).then(() => { ioMsg('Loaded.'); openIO(false); }, e => ioMsg(e.message, true)); return; }
   try { loadJSON(els.ioText.value); ioMsg('Loaded.'); openIO(false); } catch (e) { ioMsg(e.message, true); }
 });
-const SHARE_BASE = 'https://claude.ai/artifact/77gSd4LWSYnpmMXZzPjaVj';
+const BASE_KEY = 'ode-sandbox-link-base';
+const baseGet = () => { try { return localStorage.getItem(BASE_KEY) || ''; } catch (e) { return ''; } };
+const baseSet = v => { try { if (v) localStorage.setItem(BASE_KEY, v); else localStorage.removeItem(BASE_KEY); } catch (e) { /* kept for this session only */ } };
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 async function pack(text) {
   let mode = 1, bytes = new TextEncoder().encode(text);
@@ -5608,8 +5613,9 @@ const sysIdFrom = t => { const m = /(?:#|^)\s*(sys-[0-9a-z]+)\s*$/.exec((t || ''
 async function shareLink() {
   const compact = JSON.stringify(JSON.parse(saveJSON()));
   const id = SYS_PREFIX + await pack(compact);
-  const local = /^(file:|http:\/\/localhost|http:\/\/127\.)/.test(location.href);
-  return (local ? location.href.split('#')[0] : SHARE_BASE) + '#' + id;
+  const typed = els.ioBase.value.trim(), base = (typed || location.href).split('#')[0];
+  baseSet(typed);
+  return base + '#' + id;
 }
 async function loadFromId(id) { loadJSON(await unpack(id.slice(SYS_PREFIX.length))); }
 function fileName() { const n = (els.preset.selectedOptions[0] || {}).textContent || 'system'; return (n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'system') + '.json'; }
