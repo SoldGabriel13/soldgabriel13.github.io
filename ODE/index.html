@@ -466,11 +466,15 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
 <div id="ioModal" class="modal" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ioTitle">
     <h2 id="ioTitle">Save or load a system</h2>
-    <p class="help" style="margin:0">Press Save to write the current system as text, then copy it into any file. To open one later, paste the text here and press Load.</p>
-    <textarea id="ioText" spellcheck="false" placeholder="Paste a saved system here"></textarea>
+    <p class="help" style="margin:0">Save the current system to a file, or copy it as text or as a share link. To open one, choose a file, or paste its text or a share link below and press Load.</p>
+    <textarea id="ioText" spellcheck="false" placeholder="Paste a saved system or a share link here"></textarea>
     <div class="row">
-      <button id="ioSave" class="btn small" type="button">Save current system</button>
-      <button id="ioCopy" class="btn small" type="button">Copy</button>
+      <button id="ioSave" class="btn small" type="button">Show current system</button>
+      <button id="ioFile" class="btn small" type="button">Download file</button>
+      <button id="ioPick" class="btn small" type="button">Open file…</button>
+      <input id="ioPicker" type="file" accept=".json,application/json,text/plain" hidden>
+      <button id="ioCopy" class="btn small" type="button">Copy text</button>
+      <button id="ioLink" class="btn small" type="button">Copy share link</button>
       <button id="ioLoad" class="btn small primary" type="button">Load this text</button>
       <button id="ioClose" class="btn small" type="button">Close</button>
       <p id="ioMsg" class="msg" role="status"></p>
@@ -3284,6 +3288,7 @@ function presetFromSaved(o) {
     id: typeof o.id === 'string' ? o.id : 'custom', name: o.name,
     eq: asText(o.equations), funcs: asText(o.functions), params: asText(o.parameters), ic: asText(o.initial), draw: asText(o.draw), acts: asText(o.actions), fields: asText(o.fields),
     fv: st.fieldView && typeof st.fieldView === 'object' ? st.fieldView : null,
+    layout: st.layout && typeof st.layout === 'object' ? st.layout : null,
     sec: st.section && typeof st.section === 'object' ? st.section : null,
     link: !!st.joinPoints, speed: num(st.speed, 1), dt: Math.max(1e-5, num(st.dt, 0.005)), win: Math.max(0, num(st.window, 10)), trail: Math.max(0, num(st.trail, 2)),
     show: Array.isArray(st.show) && st.show.length ? st.show : null, phase: Array.isArray(st.phase) && st.phase[0] ? st.phase : null,
@@ -3700,7 +3705,7 @@ const els = {
   acts: $('acts'), actsErr: $('actsErr'), actBar: $('actBar'), actBtns: $('actBtns'), evLog: $('evLog'),
   secCard: $('secCard'), sec: $('sec'), secF: $('secF'), secM: $('secM'), secP: $('secP'), secS: $('secS'), secLn: $('secLn'), secX1: $('secX1'), secY1: $('secY1'), secX2: $('secX2'), secY2: $('secY2'), secPin: $('secPin'), secLegend: $('secLegend'),
   viewSeg: $('viewSeg'), zoomBtns: $('zoomBtns'), zin: $('zin'), zout: $('zout'),
-  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
+  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
   fields: $('fields'), fieldsErr: $('fieldsErr'), fieldBar: $('fieldBar'), fvSel: $('fvSel'), fvLayers: $('fvLayers'), fvScale: $('fvScale'), gpuOn: $('gpuOn'), gpuLag: $('gpuLag'), gpuNote: $('gpuNote'),
   edToggle: $('edToggle'), resetLayout: $('resetLayout'), layout: $('layout')
 };
@@ -5143,6 +5148,7 @@ function loadPreset(p) {
   const vmode = p.view || (ok && model.viewBox ? 'locked' : 'auto');
   setViewMode(vmode);
   if (p.camBox && vmode !== 'auto') lockCam = camFromBox(p.camBox);
+  layoutApply(p.layout);
   renderTexNow();
   if (ok) {
     advance(Math.min(MAXSTEPS, Math.round((win > 0 ? win * 0.2 : 5) / dt)));
@@ -5167,7 +5173,10 @@ els.preset.addEventListener('change', () => {
   if (location.hash.slice(1) === p.id) loadPreset(p);
   else location.hash = p.id;
 });
-window.addEventListener('hashchange', () => { const p = presetFromHash(); if (p) loadPreset(p); });
+window.addEventListener('hashchange', () => {
+  const p = presetFromHash(), id = sysIdFrom(location.hash);
+  if (p) loadPreset(p); else if (id) loadFromId(id).catch(() => {});
+});
 
 // ----- typeset view -----
 let mjReady = !!window.__mjReady, texChain = Promise.resolve(), texTimer = null, texSource = '';
@@ -5500,6 +5509,27 @@ els.sec.addEventListener('pointermove', e => { const r = els.sec.getBoundingClie
 els.sec.addEventListener('pointerleave', () => { secHf = null; dirty = true; });
 
 // ----- save and load -----
+const cardKey = c => c.getAttribute('aria-label') || c.id;
+function layoutSave() {
+  const cards = {};
+  document.querySelectorAll('.stage .card').forEach(c => { cards[cardKey(c)] = { hidden: c.classList.contains('hid') }; });
+  return { editor: !els.layout.classList.contains('noedit'), cards, gpu: els.gpuOn.checked, gpuLag: +els.gpuLag.value || 0 };
+}
+function layoutApply(L) {
+  if (!L || typeof L !== 'object') return;
+  els.layout.classList.toggle('noedit', L.editor === false);
+  els.edToggle.setAttribute('aria-pressed', String(L.editor === false)); els.edToggle.textContent = L.editor === false ? 'Show editor' : 'Hide editor';
+  if (L.cards && typeof L.cards === 'object') document.querySelectorAll('.stage .card').forEach(c => {
+    const e = L.cards[cardKey(c)];
+    if (!e) return;
+    const h = !!e.hidden, b = c.querySelector('.wbtn.hide');
+    c.classList.toggle('hid', h);
+    if (b) { b.setAttribute('aria-pressed', String(h)); b.title = h ? 'Show' : 'Hide'; }
+  });
+  if (typeof L.gpu === 'boolean' && els.gpuOn.checked !== L.gpu) { els.gpuOn.checked = L.gpu; els.gpuOn.dispatchEvent(new Event('change')); }
+  if ([0, 1, 3].includes(L.gpuLag) && [...els.gpuLag.options].some(o => +o.value === L.gpuLag) && +els.gpuLag.value !== L.gpuLag) { els.gpuLag.value = String(L.gpuLag); els.gpuLag.dispatchEvent(new Event('change')); }
+  dirty = true;
+}
 function saveJSON() {
   const T = readText(), lines = t => t.replace(/\s+$/, '').split('\n').filter((l, i, a) => !(l === '' && a.length === 1));
   let camBox = null;
@@ -5514,6 +5544,7 @@ function saveJSON() {
       dt, speed, window: win, trail, joinPoints: link, view: viewMode, cameraBox: viewMode === 'auto' ? null : camBox,
       fieldView: model && model.fld ? { show: els.fvSel.value, vectors: fvVecs.filter(v => fvVecOn.has(v.label)).map(v => v.label.slice(1, -1)), contours: fvIsos.filter(o => fvIsoOn.has(o.label)).map(o => o.label), points: fvVecs.filter(v => fvPtsOn.has(v.label)).map(v => v.label.slice(1, -1)), arrows: fvVecs.some(v => fvVecOn.has(v.label)), range: parseFloat(els.fvScale.value) || 0 } : null,
       section: model && model.fld ? secSave() : null,
+      layout: layoutSave(),
       show: model ? model.seriesNames.filter((n, j) => enabled[j]) : [], phase: [els.px.value, els.py.value], fields: fieldOn,
       typeset: Object.assign({ derivatives: els.notation.value }, texOpts(), { hide: undefined, hidden: [...texHidden] })
     }
@@ -5538,7 +5569,81 @@ els.ioClose.addEventListener('click', () => openIO(false));
 els.ioModal.addEventListener('pointerdown', e => { if (e.target === els.ioModal) openIO(false); });
 els.ioSave.addEventListener('click', () => { if (model) { els.ioText.value = saveJSON(); ioMsg('Saved the current system. Copy it to keep it.'); } });
 els.ioLoad.addEventListener('click', () => {
+  const id = sysIdFrom(els.ioText.value);
+  if (id) { loadFromId(id).then(() => { ioMsg('Loaded.'); openIO(false); }, e => ioMsg(e.message, true)); return; }
   try { loadJSON(els.ioText.value); ioMsg('Loaded.'); openIO(false); } catch (e) { ioMsg(e.message, true); }
+});
+const SHARE_BASE = 'https://claude.ai/artifact/77gSd4LWSYnpmMXZzPjaVj';
+const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+async function pack(text) {
+  let mode = 1, bytes = new TextEncoder().encode(text);
+  try {
+    if (typeof CompressionStream === 'function') {
+      const cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const z = new Uint8Array(await new Response(cs).arrayBuffer());
+      if (z.length < bytes.length) { bytes = z; mode = 2; }
+    }
+  } catch (e) { /* stored uncompressed */ }
+  let hex = '0' + mode;
+  const parts = [hex];
+  for (let i = 0; i < bytes.length; i++) parts.push((bytes[i] < 16 ? '0' : '') + bytes[i].toString(16));
+  return BigInt('0x' + parts.join('')).toString(36);
+}
+async function unpack(id) {
+  let n = 0n;
+  for (const ch of id) { const d = B36.indexOf(ch); if (d < 0) throw new Error('This share link is damaged'); n = n * 36n + BigInt(d); }
+  let hex = n.toString(16); if (hex.length % 2) hex = '0' + hex;
+  const all = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < all.length; i++) all[i] = parseInt(hex.substr(i * 2, 2), 16);
+  const mode = all[0], body = all.slice(1);
+  if (mode === 1) return new TextDecoder().decode(body);
+  if (mode === 2 && typeof DecompressionStream === 'function') {
+    const ds = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new TextDecoder().decode(await new Response(ds).arrayBuffer());
+  }
+  throw new Error('This browser cannot open compressed share links');
+}
+const SYS_PREFIX = 'sys-';
+const sysIdFrom = t => { const m = /(?:#|^)\s*(sys-[0-9a-z]+)\s*$/.exec((t || '').trim()); return m ? m[1] : null; };
+async function shareLink() {
+  const compact = JSON.stringify(JSON.parse(saveJSON()));
+  const id = SYS_PREFIX + await pack(compact);
+  const local = /^(file:|http:\/\/localhost|http:\/\/127\.)/.test(location.href);
+  return (local ? location.href.split('#')[0] : SHARE_BASE) + '#' + id;
+}
+async function loadFromId(id) { loadJSON(await unpack(id.slice(SYS_PREFIX.length))); }
+function fileName() { const n = (els.preset.selectedOptions[0] || {}).textContent || 'system'; return (n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'system') + '.json'; }
+els.ioFile.addEventListener('click', async () => {
+  if (!model) return;
+  const text = saveJSON(), name = fileName();
+  try {
+    const dl = window.claude && claude.use ? await claude.use('downloads') : null;
+    if (dl) { await dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) }); ioMsg('Saved ' + name + '.'); return; }
+  } catch (e) { if (e && e.code === 'declined') { ioMsg('Save cancelled.'); return; } }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    ioMsg('Downloaded ' + name + '.');
+  } catch (e) { els.ioText.value = text; ioMsg('Could not start a download here. The text is below, copy it into a file.', true); }
+});
+els.ioPick.addEventListener('click', () => els.ioPicker.click());
+els.ioPicker.addEventListener('change', () => {
+  const f = els.ioPicker.files && els.ioPicker.files[0];
+  els.ioPicker.value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { loadJSON(String(r.result)); ioMsg('Loaded ' + f.name + '.'); openIO(false); } catch (e) { els.ioText.value = String(r.result).slice(0, 20000); ioMsg(e.message, true); } };
+  r.onerror = () => ioMsg('Could not read that file.', true);
+  r.readAsText(f);
+});
+els.ioLink.addEventListener('click', async () => {
+  if (!model) return;
+  let url;
+  try { url = await shareLink(); } catch (e) { ioMsg('Could not build the link: ' + e.message, true); return; }
+  els.ioText.value = url;
+  const sel = () => { els.ioText.focus(); els.ioText.select(); ioMsg('Share link (' + url.length + ' characters) selected. Press Ctrl+C to copy.'); };
+  try { navigator.clipboard.writeText(url).then(() => ioMsg('Share link copied (' + url.length + ' characters).'), sel); } catch (e) { sel(); }
 });
 els.ioCopy.addEventListener('click', () => {
   const sel = () => { els.ioText.focus(); els.ioText.select(); ioMsg('Press Ctrl+C to copy the selected text.'); };
@@ -5711,6 +5816,7 @@ try {
 readTheme(true);
 initWindows();
 loadPreset(presetFromHash() || PRESETS[0]);
+{ const id = sysIdFrom(location.hash); if (id && !presetFromHash()) loadFromId(id).catch(e => { try { ioMsg('The link in the address could not be opened: ' + e.message, true); openIO(true); } catch (x) { /* ignore */ } }); }
 schedFrame();
 </script>
 
