@@ -477,6 +477,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
       <input id="ioPicker" type="file" accept=".json,application/json,text/plain" hidden>
       <button id="ioCopy" class="btn small" type="button">Copy text</button>
       <button id="ioLink" class="btn small" type="button">Copy share link</button>
+      <label class="basel">Name <input id="ioName" type="text" maxlength="80" placeholder="Name this system (used for the file name and shown in the example list)"></label>
       <label class="basel">Link address <input id="ioBase" type="url" spellcheck="false" placeholder="https://your-site.com/page (empty = this page's own address)"></label>
       <button id="ioLoad" class="btn small primary" type="button">Load this text</button>
       <button id="ioClose" class="btn small" type="button">Close</button>
@@ -3708,7 +3709,7 @@ const els = {
   acts: $('acts'), actsErr: $('actsErr'), actBar: $('actBar'), actBtns: $('actBtns'), evLog: $('evLog'),
   secCard: $('secCard'), sec: $('sec'), secF: $('secF'), secM: $('secM'), secP: $('secP'), secS: $('secS'), secLn: $('secLn'), secX1: $('secX1'), secY1: $('secY1'), secX2: $('secX2'), secY2: $('secY2'), secPin: $('secPin'), secLegend: $('secLegend'),
   viewSeg: $('viewSeg'), zoomBtns: $('zoomBtns'), zin: $('zin'), zout: $('zout'),
-  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioBase: $('ioBase'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
+  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioBase: $('ioBase'), ioName: $('ioName'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
   fields: $('fields'), fieldsErr: $('fieldsErr'), fieldBar: $('fieldBar'), fvSel: $('fvSel'), fvLayers: $('fvLayers'), fvScale: $('fvScale'), gpuOn: $('gpuOn'), gpuLag: $('gpuLag'), gpuNote: $('gpuNote'),
   edToggle: $('edToggle'), resetLayout: $('resetLayout'), layout: $('layout')
 };
@@ -5072,9 +5073,10 @@ function render() {
 
 // ----- controls -----
 function syncPlay() { els.play.textContent = running ? 'Pause' : 'Play'; }
+let sysName = '';
 function markCustom() {
   const o = els.preset.querySelector('option[value="custom"]');
-  if (o) { o.hidden = false; els.preset.value = 'custom'; }
+  if (o) { o.hidden = false; o.textContent = sysName || 'Custom model'; els.preset.value = 'custom'; }
 }
 let timer = null, pendingKind = null;
 function schedule(kind) {
@@ -5146,7 +5148,7 @@ function loadPreset(p) {
   clearTimeout(timer); pendingKind = null;
   model = null; sim = null;
   const ok = applyModel('all');
-  if (PRESETS.some(q => q.id === p.id)) els.preset.value = p.id; else markCustom();
+  if (PRESETS.some(q => q.id === p.id)) { sysName = ''; els.preset.value = p.id; } else { sysName = typeof p.name === 'string' ? p.name.trim().slice(0, 80) : ''; markCustom(); }
   lockCam = null;
   const vmode = p.view || (ok && model.viewBox ? 'locked' : 'auto');
   setViewMode(vmode);
@@ -5541,7 +5543,7 @@ function saveJSON() {
     camBox = [c.cx - r.width / 2 / c.s, c.cx + r.width / 2 / c.s, c.cy - r.height / 2 / c.s, c.cy + r.height / 2 / c.s].map(v => +v.toPrecision(6));
   }
   const o = {
-    app: 'ode-sandbox', version: 1,
+    app: 'ode-sandbox', version: 1, name: sysName || (els.preset.value !== 'custom' ? (els.preset.selectedOptions[0] || {}).textContent : '') || undefined,
     equations: lines(T.eq), functions: lines(T.funcs), parameters: lines(T.params), initial: lines(T.ic), draw: lines(T.draw), actions: lines(T.acts), fields: lines(T.fields),
     settings: {
       dt, speed, window: win, trail, joinPoints: link, view: viewMode, cameraBox: viewMode === 'auto' ? null : camBox,
@@ -5565,7 +5567,7 @@ function loadJSON(text) {
 function ioMsg(t, bad) { els.ioMsg.textContent = t; els.ioMsg.style.color = bad ? 'var(--bad)' : ''; }
 function openIO(open) {
   els.ioModal.hidden = !open;
-  if (open) { els.ioBase.value = baseGet(); els.ioText.value = model ? saveJSON() : ''; ioMsg('Current system written below. Copy it to keep it.'); els.ioText.focus(); els.ioText.select(); }
+  if (open) { els.ioName.value = sysName; els.ioBase.value = baseGet(); els.ioText.value = model ? saveJSON() : ''; ioMsg('Current system written below. Copy it to keep it.'); els.ioText.focus(); els.ioText.select(); }
 }
 els.ioOpen.addEventListener('click', () => openIO(true));
 els.ioClose.addEventListener('click', () => openIO(false));
@@ -5618,7 +5620,7 @@ async function shareLink() {
   return base + '#' + id;
 }
 async function loadFromId(id) { loadJSON(await unpack(id.slice(SYS_PREFIX.length))); }
-function fileName() { const n = (els.preset.selectedOptions[0] || {}).textContent || 'system'; return (n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'system') + '.json'; }
+function fileName() { const n = sysName || (els.preset.selectedOptions[0] || {}).textContent || 'system'; return (n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'system') + '.json'; }
 els.ioFile.addEventListener('click', async () => {
   if (!model) return;
   const text = saveJSON(), name = fileName();
@@ -5632,6 +5634,11 @@ els.ioFile.addEventListener('click', async () => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     ioMsg('Downloaded ' + name + '.');
   } catch (e) { els.ioText.value = text; ioMsg('Could not start a download here. The text is below, copy it into a file.', true); }
+});
+els.ioName.addEventListener('input', () => {
+  sysName = els.ioName.value.trim().slice(0, 80);
+  if (sysName && els.preset.value !== 'custom') markCustom(); else if (els.preset.value === 'custom') markCustom();
+  if (!els.ioModal.hidden && model) { const T = els.ioText.value; if (T.trim().startsWith('{')) els.ioText.value = saveJSON(); }
 });
 els.ioPick.addEventListener('click', () => els.ioPicker.click());
 els.ioPicker.addEventListener('change', () => {
