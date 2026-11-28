@@ -126,6 +126,9 @@ canvas { display: block; width: 100%; height: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label, .flabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
 .flabel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#dtMsg { color: var(--muted); font-size: 12px; flex: 1 1 200px; }
+.tsnote { margin: 0; padding: 0 14px 4px; font-size: 12px; color: var(--muted); min-height: 0; }
+.tsnote:empty { display: none; }
 .flabel .hint { font-weight: 400; text-transform: none; letter-spacing: 0; }
 textarea { width: 100%; padding: 10px; line-height: 1.55; resize: vertical; tab-size: 2; min-height: 64px; }
 .errs { list-style: none; margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--badbg); color: var(--bad); font: 12px/1.45 var(--font-mono); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
@@ -346,11 +349,15 @@ B' = -curl(E)
 E' = c^2*curl(B) - J
 U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           <p>The <code>grid</code> line sets the number of points and the region. <code>scalar u</code> declares scalar fields and <code>vector E, B</code> vector ones (3 components; <code>vector E[2]</code> for 2). Equations with a prime are applied at every grid point and can use <code>x</code>, <code>y</code> (also <code>gx</code>, <code>gy</code> if a variable already has that name), <code>t</code>, parameters and your ordinary variables. <code>u'' = c^2*lap(u)</code> is a wave equation. <code>init E = (0, 0, exp(-(x^2+y^2)))</code> sets the starting field. A plain <code>name = ...</code> is a helper field recomputed each step (sources, energy density, <code>E = -grad(phi)</code>).</p>
-          <p><b>Operators:</b> <code>grad(u)</code>, <code>div(F)</code>, <code>curl(F)</code>, <code>lap(u)</code>, and the partial derivatives <code>Dx Dy Dxx Dyy</code>. They need a field name inside; to differentiate an expression, make it a helper first. Fields depend on x and y only, so the z component of a vector is just a component that does not vary with z.</p>
+          <p><b>Operators:</b> <code>grad(u)</code>, <code>div(F)</code>, <code>curl(F)</code>, <code>lap(u)</code>, and the partial derivatives <code>Dx Dy Dxx Dyy Dxy</code>. They need a field name inside; to differentiate an expression, make it a helper first. Fields depend on x and y only, so the z component of a vector is just a component that does not vary with z.</p>
           <p><b>GPU:</b> field equations run as shaders on the graphics card, with the same fixed <code>dt</code> (the GPU box above the scene switches it off). Values are 32-bit there, so results differ from the CPU by about 1e-6. Using <code>fsum</code>, <code>fmax</code>, <code>D</code> or <code>integral</code> inside a field equation falls back to the CPU, and the note beside the box says why.</p>
           <p><b>Time stepping:</b> equations run in the order written and each sees the latest values, so write <code>B'</code> before <code>E'</code>. Keep <code>dt</code> below the grid spacing divided by the wave speed or the grid blows up (you get a message). <b>Boundaries:</b> <code>reflect</code> (default), <code>wall</code> (fields forced to zero at the edge, loses some energy), <code>periodic</code>, <code>absorb [width in cells] [strength]</code>, or <code>extrapolate</code> (alias <code>free</code>), which continues the field in a straight line past the edge so derivatives there are one-sided: use it for free ends of ropes and rods. <b>Shapes:</b> <code>solid COND : KIND</code> marks every point where COND &gt; 0 (a comparison such as <code>(x-2)^2 + y^2 &lt; 1</code> works) as an obstacle; <code>domain COND : KIND</code> does the opposite, keeping only that region alive. KIND is <code>wall</code> (field = 0), <code>fixed VALUE</code> (a source or a held temperature; VALUE may use x, y, t and parameters), <code>neumann</code> (field copies its free neighbours, a hard reflecting wall with no flux) or <code>absorb STRENGTH</code> (damping, which may grow with x and y). Add <code>for u, v</code> to affect only some fields. Shapes can move, since COND may use t and parameters. Obstacles show in grey. <b>Pins:</b> for a vector, give a list, as in <code>solid x &lt; 0.1 : fixed (x, 0) for r</code>. <b>Lines:</b> <code>grid 100 on 0..9</code> makes a 1D grid (ropes, strings, rods) and <code>sample(F, x)</code> may leave y out. <b>Drawing a field:</b> a line in the Drawn points box such as <code>curve rope: r</code> draws a vector field as a curve through its values (a scalar field is drawn as value against x, a complex field in the complex plane); add a second item, <code>curve rope: r, 0.5</code>, to choose a row of a 2D grid.</p>
           <p><b>Fields and particles:</b> <code>sample(E, px, py)</code> reads a field at any point (a vector field gives a vector), <code>fsum(U)</code> integrates a field over the grid and <code>fmax(U)</code> is its largest size. Both work in ordinary equations and helpers, for example <code>W = fsum(U)</code> to plot the total energy, or <code>v' = q*(sample(E, r.x, r.y) + cross(v, sample(B, r.x, r.y)))</code> for the Lorentz force. Particles feel the fields but do not push back on them. Choose what to show with the Show list above the scene (a vector offers its magnitude and each component), tick Arrows for direction, and set Range to fix the colour scale. Hover to read a value.</p>
           <p><b>Seeing several fields:</b> <b>Colour</b> paints one field as a heat map (a vector field's size is listed as <code>|v| (size)</code>, so it is never mistaken for the vector itself). Under it, <b>Arrows</b> draws any number of vector fields as arrows, each in its own colour, and <b>Contours</b> draws level lines of any number of scalar fields, dashed where negative. Hover the scene to read all of them at that point. <b>Points at</b> turns a vector field into particles: one dot per grid cell, placed at the position the vector gives, so a grid of cells becomes a cloud of independent bodies. Colour can be set to <code>none</code> to see only the arrows and contours.</p>
+          <p><b>Derivative notation:</b> write derivatives the way you would on paper. <code>du/dt</code>, <code>d2u/dt2</code> and <code>∂²u/∂t²</code> work on the left of a field equation. In a model with a grid, <code>du/dx</code>, <code>d2u/dx2</code>, <code>∂²u/∂x∂y</code> and <code>d(f)/dy</code> work on the right and mean <code>Dx(u)</code>, <code>Dxx(u)</code>, <code>Dxy(u)</code> and <code>Dy(f)</code>. This is only a way of typing, so it costs nothing while running.</p>
+          <p><b>Many similar lines:</b> <code>const N = 5</code> defines a whole number. <code>for i in 1..N</code> ... <code>end</code> repeats the lines between them with <code>{i}</code> replaced by 1, 2, ... (also <code>{i+1}</code>, <code>{i-1}</code>, and nested loops as <code>for i in 1..N, j in 1..M</code>). One line works too: <code>for i in 1..N: x{i} = {i}</code>. Inside an expression, <code>sum(j in 1..N if j != {i}, expr)</code> and <code>prod(...)</code> add or multiply the terms, which gives forces between all pairs of bodies, or bodies that add a bump to a field. Use them in any box. The lines are written out before the model is built, so the speed is the same as typing them by hand.</p>
+          <p><b>Drawing on a grid:</b> in a model with a grid, the <b>Draw</b> row under the scene adds circles, boxes and pencil strokes as obstacles (wall, no flux, absorbing or fixed), adds a bump to a field, or turns a picture into obstacles (dark parts). Each one is written as a line in the grid box, so you can edit it, and <b>Undo</b> takes the last change back. Boundaries can change in time: use <code>t</code> in the condition, as in <code>solid x &lt; -4 + sin(t) : wall</code>.</p>
+          <p><b>Analysis and export:</b> <b>Spectrum</b> (time series card) shows the frequency content of the plotted series. <b>CSV</b> saves every recorded series. <b>Sweep…</b> reruns the system for a range of one parameter and plots a measure of one series (final value, maximum, average, rms, peak to peak or main frequency). <b>Record</b> (scene card) saves a video of the scene. None of these run unless you use them.</p>
         </details>
         <details class="sub"><summary>8. Plots, field sections and layout</summary>
           <p><b>Time series:</b> click a chip to show or hide a curve. <b>Window</b> is how many time units stay on screen (0 shows everything), <b>Trail</b> how long the points leave a tail, <b>Speed</b> the playback rate, and <b>Step dt</b> the integration step. <b>Phase:</b> pick any two quantities for the axes.</p>
@@ -392,6 +399,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
             </div>
             <span id="zoomBtns" hidden><button id="zin" class="btn small" type="button" aria-label="Zoom in">+</button> <button id="zout" class="btn small" type="button" aria-label="Zoom out">&minus;</button></span>
             <button id="refit" class="btn small" type="button">Refit view</button>
+            <button id="recBtn" class="btn small" type="button" aria-pressed="false" title="Record the scene to a video file">Record</button>
           </div>
         </div>
         <div id="fieldBar" class="fbar" hidden>
@@ -399,6 +407,16 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           <span id="fvLayers" class="fvlay"></span>
           <label title="Run the field equations on the graphics card"><input type="checkbox" id="gpuOn" checked> GPU</label><label title="How the CPU side (particles, plots) reads the GPU field. Exact waits for the graphics card every step, which is slow. The other choices read results that are 1 or 3 steps old, which lets the card run ahead."> <select id="gpuLag"><option value="0">exact coupling</option><option value="1" selected>fast: 1 step behind</option><option value="3">fastest: 3 steps behind</option></select></label><span id="gpuNote" class="hint"></span>
           <label>Range <input id="fvScale" type="number" min="0" step="any" placeholder="auto" aria-label="Colour range, blank for automatic"></label>
+        </div>
+        <div id="drawBar" class="fbar" hidden>
+          <label>Draw <select id="dtMode" aria-label="Drawing tool"><option value="off">off</option><option value="circle">circle</option><option value="box">box</option><option value="pencil">pencil</option><option value="bump">add to a field</option><option value="image">from a picture</option></select></label>
+          <label>As <select id="dtKind" aria-label="Boundary type of the drawn shape"><option value="wall">wall (value 0)</option><option value="neumann">neumann (no flux)</option><option value="absorb 5">absorbing</option><option value="fixed 0">fixed at 0</option></select></label>
+          <label>Width <input id="dtThick" type="number" min="0" step="any" value="0.4" aria-label="Pencil width"></label>
+          <label>Field <select id="dtField" aria-label="Field to add to"></select></label>
+          <label>Amount <input id="dtAmp" type="number" step="any" value="1" aria-label="Height of the bump"></label>
+          <label>Picture <input id="dtImgIn" type="file" accept="image/*" aria-label="Picture to turn into obstacles"></label>
+          <button id="dtUndo" class="btn small" type="button" title="Undo the last drawn change to the field text">Undo</button>
+          <span id="dtMsg" class="hint" role="status"></span>
         </div>
         <canvas id="scene" role="img" aria-label="Animated scene of the simulated system"></canvas>
         <div id="sceneChips" class="legend" hidden></div>
@@ -433,7 +451,14 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
 
       <div class="plots">
         <section class="card" aria-label="Time series">
-          <div class="cap"><h2>Time series</h2></div>
+          <div class="cap"><h2>Time series</h2>
+            <div class="axes">
+              <label title="Show the frequency content of the plotted series instead of the series itself"><input type="checkbox" id="tsSpec"> Spectrum</label>
+              <button id="tsCsv" class="btn small" type="button" title="Save all the recorded series as a CSV file">CSV</button>
+              <button id="tsSweep" class="btn small" type="button" title="Rerun the system for a range of values of one parameter">Sweep…</button>
+            </div>
+          </div>
+          <p id="tsNote" class="tsnote" aria-live="polite"></p>
           <canvas id="ts" role="img" aria-label="Variables plotted against time"></canvas>
           <div id="legend" class="legend"></div>
         </section>
@@ -462,6 +487,31 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
         </section>
       </div>
     </section>
+  </div>
+</div>
+
+<div id="swModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="swTitle">
+    <h2 id="swTitle">Parameter sweep</h2>
+    <p class="help" style="margin:0">Reruns the system from its start for several values of one parameter, measures one series in each run, and plots the result. It runs on the CPU and restarts your simulation when done.</p>
+    <div class="row">
+      <label class="basel" style="flex:0 1 auto">Parameter <select id="swPar"></select></label>
+      <label class="basel" style="flex:0 1 auto">from <input id="swFrom" type="number" step="any" style="width:90px"></label>
+      <label class="basel" style="flex:0 1 auto">to <input id="swTo" type="number" step="any" style="width:90px"></label>
+      <label class="basel" style="flex:0 1 auto">points <input id="swN" type="number" min="2" max="200" value="12" style="width:64px"></label>
+    </div>
+    <div class="row">
+      <label class="basel" style="flex:0 1 auto">Run for <input id="swDur" type="number" min="0" step="any" style="width:90px"> time units</label>
+      <label class="basel" style="flex:0 1 auto">Measure <select id="swStat"><option value="final">final value</option><option value="max">maximum</option><option value="min">minimum</option><option value="mean">average</option><option value="rms">rms</option><option value="p2p">peak to peak</option><option value="freq">main frequency</option></select></label>
+      <label class="basel" style="flex:0 1 auto">of <select id="swSer"></select></label>
+    </div>
+    <canvas id="swCv" style="width:100%;height:220px;border:1px solid var(--line);border-radius:8px"></canvas>
+    <div class="row">
+      <button id="swRun" class="btn small primary" type="button">Run sweep</button>
+      <button id="swCsv" class="btn small" type="button" disabled>Save CSV</button>
+      <button id="swClose" class="btn small" type="button">Close</button>
+      <p id="swMsg" class="msg" role="status"></p>
+    </div>
   </div>
 </div>
 
@@ -515,7 +565,7 @@ const FUNCS = {
   ifelse: (c, a, b) => (c > 0.5 ? a : b)
 };
 const ARITY = { atan2: 2, pow: 2, mod: 2, ifelse: 3, min: -1, max: -1, hypot: -1 };
-const FIELD_FN = new Set(['Dx', 'Dy', 'Dxx', 'Dyy', 'sample', 'fsum', 'fmax']);
+const FIELD_FN = new Set(['Dx', 'Dy', 'Dxx', 'Dyy', 'Dxy', 'sample', 'fsum', 'fmax']);
 const CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
 const NAME = '[\\p{L}_][\\p{L}\\p{N}_]*';
@@ -780,6 +830,152 @@ function splitTop(s) {
   return out.map(x => x.trim());
 }
 
+// ----- text macros: const, for-blocks, sum()/prod(), and classic derivative notation -----
+// They only rewrite the text before it is parsed, so the running simulation is exactly as fast as if the lines had been typed by hand.
+let MACRO_CONST = new Map(), NOTE_SPATIAL = false;
+const MACRO_MAX = 4000;
+function ievalM(src, vars) {
+  const toks = src.match(/\s*(\d+|[\p{L}_][\p{L}\p{N}_]*|[-+*\/%()])/gu), t = (toks || []).map(x => x.trim());
+  if (!toks || toks.join('').replace(/\s/g, '') !== src.replace(/\s/g, '')) throw new Error('bad integer expression');
+  let p = 0;
+  const prim = () => {
+    const k = t[p++];
+    if (k === undefined) throw new Error('bad integer expression');
+    if (k === '(') { const v = expr(); if (t[p++] !== ')') throw new Error('missing )'); return v; }
+    if (k === '-') return -prim();
+    if (/^\d/.test(k)) return +k;
+    if (vars && vars.has(k)) return vars.get(k);
+    if (MACRO_CONST.has(k)) return MACRO_CONST.get(k);
+    throw new Error('unknown ' + k);
+  };
+  const term = () => { let v = prim(); while (t[p] === '*' || t[p] === '/' || t[p] === '%') { const o = t[p++], r = prim(); v = o === '*' ? v * r : o === '/' ? Math.floor(v / r) : v % r; } return v; };
+  const expr = () => { let v = term(); while (t[p] === '+' || t[p] === '-') { const o = t[p++], r = term(); v = o === '+' ? v + r : v - r; } return v; };
+  const v = expr();
+  if (p !== t.length || !Number.isFinite(v)) throw new Error('bad integer expression');
+  return v;
+}
+function macroSubst(s, vars) {
+  if (!vars || !vars.size || s.indexOf('{') < 0) return s;
+  return s.replace(/\{([^{}]+)\}/g, (m, e) => { try { return String(ievalM(e, vars)); } catch (x) { return m; } });
+}
+function macroCond(src, vars) {
+  return src.split('||').some(orPart => orPart.split('&&').every(c => {
+    const m = /^(.*?)(<=|>=|==|!=|<|>)(.*)$/.exec(c);
+    if (!m) throw new Error('bad condition');
+    const a = ievalM(m[1], vars), b = ievalM(m[3], vars);
+    return m[2] === '<' ? a < b : m[2] === '>' ? a > b : m[2] === '<=' ? a <= b : m[2] === '>=' ? a >= b : m[2] === '==' ? a === b : a !== b;
+  }));
+}
+function macroConsts(texts) {
+  const m = new Map();
+  MACRO_CONST = m;
+  for (const t of texts) for (const raw of (t || '').split('\n')) {
+    const mm = /^\s*const\s+([\p{L}_][\p{L}\p{N}_]*)\s*=\s*([^#\/]+?)\s*(?:(?:#|\/\/).*)?$/u.exec(raw);
+    if (mm) { try { m.set(mm[1], ievalM(mm[2], null)); } catch (e) { /* reported as an unknown name later */ } }
+  }
+  NOTE_SPATIAL = /^\s*grid\b/mi.test((texts[texts.length - 1]) || '') || texts.some(t => /^\s*grid\b/mi.test(t || ''));
+}
+// for i in 1..N [, j in 1..M] ... end   (or one line:  for i in 1..N: text)   with {i}, {i+1}, {j-1} in the body
+function expandBlocks(text) {
+  const raws = text.split('\n').map((r, i) => ({ raw: r, line: i + 1 })), out = [];
+  let budget = MACRO_MAX;
+  const run = (items, vars) => {
+    for (let q = 0; q < items.length; q++) {
+      const it = items[q], plain = it.raw.replace(/(#|\/\/).*$/, '').trim();
+      if (/^const\s/.test(plain)) continue;
+      const hm = /^for\s+(.+?)(?:\s*:\s*(.*))?$/u.exec(plain);
+      if (!hm || !/\bin\b/.test(hm[1])) { if (budget-- > 0) out.push({ raw: macroSubst(it.raw, vars), line: it.line }); continue; }
+      let body;
+      if (hm[2] !== undefined && hm[2] !== '') body = [{ raw: hm[2], line: it.line }];
+      else {
+        body = []; let depth = 1;
+        for (q++; q < items.length; q++) {
+          const pl = items[q].raw.replace(/(#|\/\/).*$/, '').trim();
+          if (/^for\s+.+\bin\b/.test(pl) && !/^for\s+.+?\s*:\s*\S/.test(pl)) depth++;
+          else if (/^(end|endfor)$/i.test(pl) && --depth === 0) break;
+          body.push(items[q]);
+        }
+      }
+      const specs = splitTop(macroSubst(hm[1], vars)).map(sp => /^([\p{L}_][\p{L}\p{N}_]*)\s+in\s+(.+?)\.\.(.+)$/u.exec(sp));
+      if (specs.some(x => !x)) { out.push({ raw: it.raw, line: it.line }); continue; }
+      const loop = (k, v) => {
+        if (k === specs.length) { run(body, v); return; }
+        let a, b;
+        try { a = ievalM(specs[k][2], v); b = ievalM(specs[k][3], v); } catch (e) { out.push({ raw: it.raw, line: it.line }); return; }
+        for (let n = a; n <= b && budget > 0; n++) loop(k + 1, new Map(v).set(specs[k][1], n));
+      };
+      loop(0, vars || new Map());
+    }
+  };
+  run(raws, new Map());
+  return out;
+}
+function matchClose(s, open) {
+  let d = 0;
+  for (let k = open; k < s.length; k++) { if (s[k] === '(') d++; else if (s[k] === ')' && --d === 0) return k; }
+  return -1;
+}
+function expandSums(s) {
+  if (!/\b(sum|prod)\s*\(/.test(s)) return s;
+  for (let guard = 0; guard < 200; guard++) {
+    const m = /(?<![\p{L}\p{N}_])(sum|prod)\s*\(/u.exec(s);
+    if (!m) break;
+    const open = m.index + m[0].length - 1, close = matchClose(s, open);
+    if (close < 0) break;
+    const inner = s.slice(open + 1, close), parts = splitTop(inner);
+    const hm = parts.length >= 2 && /^([\p{L}_][\p{L}\p{N}_]*)\s+in\s+(.+?)\.\.(.+?)(?:\s+if\s+(.+))?$/u.exec(parts[0]);
+    if (!hm) break;
+    const body = parts.slice(1).join(','), terms = [];
+    try {
+      const a = ievalM(hm[2], null), b = ievalM(hm[3], null);
+      for (let n = a; n <= b; n++) {
+        const v = new Map([[hm[1], n]]);
+        if (hm[4] && !macroCond(hm[4], v)) continue;
+        terms.push('(' + macroSubst(body, v) + ')');
+        if (terms.length > MACRO_MAX) throw new Error('too many terms');
+      }
+    } catch (e) { break; }
+    s = s.slice(0, m.index) + (terms.length ? '(' + terms.join(m[1] === 'sum' ? ' + ' : ' * ') + ')' : (m[1] === 'sum' ? '0' : '1')) + s.slice(close + 1);
+  }
+  return s;
+}
+// du/dx, d2u/dx2, ∂²u/∂x∂y, d(f)/d(y) on the right of = become Dx(u), Dxx(u), Dx(Dy(u)), Dy(f) when the model has a grid
+function notate(s) {
+  if (s.indexOf('∂') >= 0) s = s.replace(/∂/g, 'd');
+  if (/\/\s*d/.test(s)) s = s.replace(/[²³]/g, c => (c === '²' ? '2' : '3'));
+  if (!NOTE_SPATIAL || !/d\s*\d?\s*[\p{L}_(²³]/u.test(s)) return s;
+  const eq = s.indexOf('=');
+  if (eq < 0) return s;
+  const sup = { '²': '2', '³': '3' };
+  let rest = s.slice(eq + 1).replace(/[²³]/g, c => sup[c]), res = '', pos = 0;
+  const re = /(?<![\p{L}\p{N}_])d(\d?)\s*/gu;
+  let m;
+  while ((m = re.exec(rest))) {
+    let k = m.index + m[0].length, operand;
+    if (rest[k] === '(') { const c = matchClose(rest, k); if (c < 0) continue; operand = rest.slice(k + 1, c); k = c + 1; }
+    else { const nm = new RegExp('^(' + NAME + ')', 'u').exec(rest.slice(k)); if (!nm) continue; operand = nm[1]; k += nm[0].length; }
+    const dm = /^\s*\/\s*d\s*\(?\s*([xy])\s*\)?(\d?)(?:\s*d\s*\(?\s*([xy])\s*\)?(\d?))?(?![\p{L}\p{N}_])/u.exec(rest.slice(k));
+    if (!dm) continue;
+    const cnt = { x: 0, y: 0 };
+    cnt[dm[1]] += dm[2] ? +dm[2] : 1;
+    if (dm[3]) cnt[dm[3]] += dm[4] ? +dm[4] : 1;
+    const total = cnt.x + cnt.y;
+    if ((m[1] ? +m[1] : 1) !== total) continue;
+    if (operand === 't' || operand === 'x' || operand === 'y') continue;
+    let r = operand;
+    if (cnt.x === 1 && cnt.y === 1) r = 'Dxy(' + r + ')';
+    else if (total > 2 && cnt.x && cnt.y) continue;
+    else for (const ax of ['x', 'y']) {
+      let c = cnt[ax];
+      const U = ax.toUpperCase() === 'X' ? 'x' : 'y';
+      while (c >= 2) { r = 'D' + U + U + '(' + r + ')'; c -= 2; }
+      if (c === 1) r = 'D' + U + '(' + r + ')';
+    }
+    res += rest.slice(pos, m.index) + r;
+    pos = k + dm[0].length; re.lastIndex = pos;
+  }
+  return s.slice(0, eq + 1) + res + rest.slice(pos);
+}
 function cleanLines(text) {
   const out = [];
   text.split('\n').forEach((raw, i) => {
@@ -788,7 +984,19 @@ function cleanLines(text) {
   });
   return out;
 }
-
+// Runs the text macros over one section. Every generated line remembers the source line it came from (map[newLine - 1]).
+function preText(text) {
+  text = text || '';
+  if (!/^\s*(for|const)\b|\b(sum|prod)\s*\(|[∂²³]|\/\s*d/m.test(text)) return { text, map: null };
+  const outT = [], map = [];
+  expandBlocks(text).forEach(({ raw, line }) => {
+    const body = raw.replace(/(#|\/\/).*$/, '');
+    const parts = body.split(';').map(p => p.trim()).filter(Boolean).map(p => notate(expandSums(p)));
+    if (!parts.length) return;
+    outT.push(parts.join('; ')); map.push(line);
+  });
+  return { text: outT.join('\n'), map };
+}
 function parseLhs(lhs) {
   lhs = lhs.trim();
   let m = RE_ODE1.exec(lhs);
@@ -1108,7 +1316,7 @@ function vparse(src, ctx) {
           const rest = args.slice(1).map(a => one(a, name).s);
           return cxv({ s: name + '(' + [args[0].c[0].s].concat(rest).join(', ') + ')', p: 5 }, { s: name + '(' + [args[0].c[1].s].concat(rest).join(', ') + ')', p: 5 });
         }
-        if (['Dx', 'Dy', 'Dxx', 'Dyy', 'lap'].includes(name) && args.length === 1 && args[0].cx) {
+        if (['Dx', 'Dy', 'Dxx', 'Dyy', 'Dxy', 'lap'].includes(name) && args.length === 1 && args[0].cx) {
           return { n: 2, cx: true, c: args[0].c.map(c => { const u = c.s; if (!RE_FNAME.test(u)) throw new Error(name + ' needs a field name'); return name === 'lap' ? { s: 'Dxx(' + u + ') + Dyy(' + u + ')', p: 1 } : { s: name + '(' + u + ')', p: 5 }; }) };
         }
         if (name === 'sample' && (args.length === 3 || args.length === 2) && args[0].cx) {
@@ -1156,7 +1364,7 @@ function vparse(src, ctx) {
         need(1, 'lap'); const a = args[0];
         return { n: a.n, c: a.c.map(c => { const u = fname(c); return { s: 'Dxx(' + u + ') + Dyy(' + u + ')', p: 1 }; }) };
       }
-      if ((name === 'Dx' || name === 'Dy' || name === 'Dxx' || name === 'Dyy') && args.length === 1 && args[0].n > 1) {
+      if ((name === 'Dx' || name === 'Dy' || name === 'Dxx' || name === 'Dyy' || name === 'Dxy') && args.length === 1 && args[0].n > 1) {
         return { n: args[0].n, c: args[0].c.map(c => ({ s: name + '(' + fname(c) + ')', p: 5 })) };
       }
       if (name === 'sample' && (args.length === 3 || args.length === 2) && args[0].n > 1) {
@@ -1196,6 +1404,9 @@ function vparse(src, ctx) {
 }
 
 function expandAll(T) {
+  const PM = {};
+  T = Object.assign({}, T);
+  for (const k of ['eq', 'funcs', 'params', 'ic', 'draw', 'acts', 'fields']) { const r = preText(T[k]); T[k] = r.text; PM[k] = r.map; }
   const errs = [], vecs = new Map(), vfns = new Map(), ctx = { vecs, vfns, cxs: new Set(), cxfns: new Set(), imag: new Set() };
   const add = (k, line, msg) => errs.push({ k, line, msg });
   {
@@ -1388,7 +1599,7 @@ function expandAll(T) {
   T2.eq = run('eq', T.eq, assign);
   T2.draw = run('draw', T.draw, drawLine);
   T2.acts = run('acts', T.acts, actLine, true);
-  return { T: T2, errs, vecs, cxs: ctx.cxs, imag: ctx.imag };
+  return { T: T2, errs, vecs, cxs: ctx.cxs, imag: ctx.imag, map: PM };
 }
 
 // ---------- fields on a grid (PDEs) ----------
@@ -1418,6 +1629,7 @@ function fieldDeriv(k, op) {
     case 'Dx': return (fv(a, i + 1, j) - fv(a, i - 1, j)) / (2 * dx);
     case 'Dy': return (fv(a, i, j + 1) - fv(a, i, j - 1)) / (2 * dy);
     case 'Dxx': return (fv(a, i + 1, j) - 2 * a[j * FRT.nx + i] + fv(a, i - 1, j)) / (dx * dx);
+    case 'Dxy': return (fv(a, i + 1, j + 1) - fv(a, i + 1, j - 1) - fv(a, i - 1, j + 1) + fv(a, i - 1, j - 1)) / (4 * dx * dy);
     default: return (fv(a, i, j + 1) - 2 * a[j * FRT.nx + i] + fv(a, i, j - 1)) / (dy * dy);
   }
 }
@@ -1637,6 +1849,7 @@ function glslExpr(src, res, G) {
           if (name === 'Dx') return '((' + at('1,0') + '-' + at('-1,0') + ')/(2.0*uGeo.z))';
           if (name === 'Dy') return '((' + at('0,1') + '-' + at('0,-1') + ')/(2.0*uGeo.w))';
           if (name === 'Dxx') return '((' + at('1,0') + '-2.0*f' + k + '+' + at('-1,0') + ')/(uGeo.z*uGeo.z))';
+          if (name === 'Dxy') return '((' + at('1,1') + '-' + at('1,-1') + '-' + at('-1,1') + '+' + at('-1,-1') + ')/(4.0*uGeo.z*uGeo.w))';
           return '((' + at('0,1') + '-2.0*f' + k + '+' + at('0,-1') + ')/(uGeo.w*uGeo.w))';
         }
         if (name === 'D' || name === 'integral') throw new Error(name + ' is not available on the GPU');
@@ -1765,7 +1978,8 @@ function gpuBuild(m) {
 
 function buildModel(T0) {
   const errors = { eq: [], funcs: [], params: [], ic: [], draw: [], acts: [], fields: [] };
-  const err = (k, line, msg) => errors[k].push('Line ' + line + ': ' + msg);
+  const err = (k, line, msg) => errors[k].push('Line ' + ((X.map[k] && X.map[k][line - 1]) || line) + ': ' + msg);
+  macroConsts([T0.params, T0.ic, T0.eq, T0.funcs, T0.draw, T0.fields]);
   const X = expandAll(T0), T = X.T;
   X.errs.forEach(e => err(e.k, e.line, e.msg));
   const di = detectInd(T.eq), ind = di.ind;
@@ -2284,6 +2498,53 @@ const PRESET_JSON = [
     "actions": [],
     "fields": [],
     "settings": {"dt":0.002,"speed":1,"window":15,"trail":3,"joinPoints":true,"show":["a","b","E"],"phase":["a","b"]}
+  },
+  {
+      "id": "nbody",
+      "name": "Interacting particles: 5 bodies with all-pairs gravity (for and sum)",
+      "app": "ode-sandbox",
+      "version": 1,
+      "equations": [
+          "# const, for ... end and sum(j in a..b if cond, ...) write out the equations for you.",
+          "# {i} and {j} are replaced by the loop numbers, so x{i} becomes x1, x2, ...",
+          "const N = 5",
+          "for i in 1..N",
+          "  x{i}' = vx{i}",
+          "  y{i}' = vy{i}",
+          "  vx{i}' = sum(j in 1..N if j != {i}, G*m{j}*(x{j} - x{i})/((x{j} - x{i})^2 + (y{j} - y{i})^2 + eps)^1.5)",
+          "  vy{i}' = sum(j in 1..N if j != {i}, G*m{j}*(y{j} - y{i})/((x{j} - x{i})^2 + (y{j} - y{i})^2 + eps)^1.5)",
+          "end",
+          "",
+          "K = sum(i in 1..N, 0.5*m{i}*(vx{i}^2 + vy{i}^2))"
+      ],
+      "functions": [],
+      "parameters": [
+          "G = 1",
+          "eps = 0.05",
+          "for i in 1..N: m{i} = 1"
+      ],
+      "initial": [
+          "for i in 1..N: x{i} = 2*cos(6.2832*{i}/{N}); y{i} = 2*sin(6.2832*{i}/{N}); vx{i} = -0.45*sin(6.2832*{i}/{N}); vy{i} = 0.45*cos(6.2832*{i}/{N})"
+      ],
+      "draw": [
+          "for i in 1..N: p{i}: x{i}, y{i}"
+      ],
+      "actions": [],
+      "fields": [],
+      "settings": {
+          "dt": 0.005,
+          "speed": 1,
+          "window": 20,
+          "trail": 6,
+          "joinPoints": false,
+          "show": [
+              "K"
+          ],
+          "phase": [
+              "x1",
+              "y1"
+          ]
+      }
   },
   {
     "id": "spring",
@@ -3399,7 +3660,7 @@ function parseAst(src) {
         if (tk.v === '__comp' && args.length === 2) return { k: 'comp', e: args[0], c: args[1].name };
         if (tk.v === 'D' && args.length === 2 && args[1].k === 'id') return { k: 'D', e: args[0], v: args[1] };
         if (tk.v === 'integral' && (args.length === 4 || args.length === 5) && args[1].k === 'id') return { k: 'int', e: args[0], v: args[1], a: args[2], b: args[3] };
-        if (/^D(x|y|xx|yy)$/.test(tk.v) && args.length === 1) return { k: 'pd', e: args[0], v: tk.v.slice(1) };
+        if (/^D(x|y|xx|yy|xy)$/.test(tk.v) && args.length === 1) return { k: 'pd', e: args[0], v: tk.v.slice(1) };
         return { k: 'call', f: tk.v, args, user: !has(FUNCS, tk.v) };
       }
       return { k: 'id', name: tk.v };
@@ -3500,6 +3761,7 @@ function texOf(n, lei) {
   switch (n.k) {
     case 'num': return numTex(n.s);
     case 'pd': {
+      if (n.v === 'xy') { const r = texOf(n.e, lei); return TEXO.pd === 'sub' ? { s: '\\partial_{xy}\\,' + wrapP(r, 4), p: 2.5 } : r.p >= 4 ? { s: '\\frac{\\partial^{2} ' + r.s + '}{\\partial x\\,\\partial y}', p: 2.5 } : { s: '\\frac{\\partial^{2}}{\\partial x\\,\\partial y}' + paren(r.s), p: 2 }; }
       return pdTex(texOf(n.e, lei), n.v[0], n.v.length);
     }
     case 'vec': return { s: '\\begin{pmatrix}' + n.c.map(c => texOf(c, lei).s).join(' \\\\ ') + '\\end{pmatrix}', p: 5 };
@@ -3709,7 +3971,7 @@ const els = {
   acts: $('acts'), actsErr: $('actsErr'), actBar: $('actBar'), actBtns: $('actBtns'), evLog: $('evLog'),
   secCard: $('secCard'), sec: $('sec'), secF: $('secF'), secM: $('secM'), secP: $('secP'), secS: $('secS'), secLn: $('secLn'), secX1: $('secX1'), secY1: $('secY1'), secX2: $('secX2'), secY2: $('secY2'), secPin: $('secPin'), secLegend: $('secLegend'),
   viewSeg: $('viewSeg'), zoomBtns: $('zoomBtns'), zin: $('zin'), zout: $('zout'),
-  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioBase: $('ioBase'), ioName: $('ioName'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
+  ioOpen: $('ioOpen'), ioModal: $('ioModal'), ioText: $('ioText'), ioSave: $('ioSave'), ioFile: $('ioFile'), ioPick: $('ioPick'), ioPicker: $('ioPicker'), ioLink: $('ioLink'), ioBase: $('ioBase'), ioName: $('ioName'), tsSpec: $('tsSpec'), tsCsv: $('tsCsv'), tsSweep: $('tsSweep'), tsNote: $('tsNote'), recBtn: $('recBtn'), ioCopy: $('ioCopy'), ioLoad: $('ioLoad'), ioClose: $('ioClose'), ioMsg: $('ioMsg'),
   fields: $('fields'), fieldsErr: $('fieldsErr'), fieldBar: $('fieldBar'), fvSel: $('fvSel'), fvLayers: $('fvLayers'), fvScale: $('fvScale'), gpuOn: $('gpuOn'), gpuLag: $('gpuLag'), gpuNote: $('gpuNote'),
   edToggle: $('edToggle'), resetLayout: $('resetLayout'), layout: $('layout')
 };
@@ -4560,6 +4822,7 @@ function plot(c, o) {
 function drawSeries() {
   const T = sim.histT, n = T.length;
   if (!n) return;
+  if (els.tsSpec.checked && drawSpectrum()) return;
   const tmax = T[n - 1];
   let x0, x1;
   if (win > 0) { x1 = Math.max(win, tmax); x0 = x1 - win; } else { x0 = 0; x1 = Math.max(tmax, dt * 10); }
@@ -4609,11 +4872,345 @@ function drawPhase() {
   });
 }
 // ----- grid fields in the scene -----
+// ----- analysis and export: spectrum, CSV, recording, parameter sweep (all opt-in, nothing runs unless asked) -----
+async function saveTextFile(name, data, mime) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+  try {
+    const dl = window.claude && claude.use ? await claude.use('downloads') : null;
+    if (dl) { await dl.save({ filename: name, data: blob }); return 'Saved ' + name + '.'; }
+  } catch (e) { if (e && e.code === 'declined') return 'Save cancelled.'; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'Downloaded ' + name + '.';
+}
+const baseName = () => (((sysName || (els.preset.selectedOptions[0] || {}).textContent || 'system').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)) || 'system');
+function fftInPlace(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < h; k++) {
+        const a = i + k, b = a + h, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+// amplitude spectrum of Y(T) over indices i0..i1: resampled evenly, mean removed, Hann window
+function spectrum(T, Y, i0, i1) {
+  const len = i1 - i0 + 1;
+  if (len < 8) return null;
+  let N = 8; while (N * 2 <= Math.min(len, 8192)) N *= 2;
+  const t0 = T[i0], t1 = T[i1], h = (t1 - t0) / (N - 1);
+  if (!(h > 0)) return null;
+  const re = new Float64Array(N), im = new Float64Array(N);
+  let mean = 0;
+  for (let k = 0, p = i0; k < N; k++) {
+    const t = t0 + k * h;
+    while (p < i1 - 1 && T[p + 1] < t) p++;
+    const f = T[p + 1] > T[p] ? (t - T[p]) / (T[p + 1] - T[p]) : 0;
+    re[k] = Y[p] + (Y[p + 1] - Y[p]) * Math.min(1, Math.max(0, f)); mean += re[k];
+  }
+  mean /= N;
+  let ws = 0;
+  for (let k = 0; k < N; k++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * k / (N - 1)); re[k] = (re[k] - mean) * w; ws += w; }
+  fftInPlace(re, im);
+  const M = N / 2, F = new Float64Array(M), A = new Float64Array(M);
+  for (let k = 0; k < M; k++) { F[k] = k / (N * h); A[k] = 2 * Math.hypot(re[k], im[k]) / ws; }
+  return { F, A };
+}
+let specCache = { key: '', lines: null, ymax: 1, fmax: 1, note: '' };
+function drawSpectrum() {
+  const T = sim.histT, n = T.length;
+  if (n < 16) return false;
+  let i0 = 0;
+  if (win > 0) i0 = Math.min(lowerBound(T, Math.max(0, T[n - 1] - win)), n - 16);
+  const on = enabled.map((e, j) => (e ? j : -1)).filter(j => j >= 0), key = n + '|' + i0 + '|' + on.join(',');
+  if (specCache.key !== key) {
+    const lines = [], notes = [];
+    let ymax = 0, fmax = 0;
+    for (const j of on) {
+      const sp = spectrum(T, sim.hist[j], i0, n - 1);
+      if (!sp) continue;
+      let pk = 1;
+      for (let k = 1; k < sp.A.length; k++) { if (sp.A[k] > ymax) ymax = sp.A[k]; if (sp.A[k] > sp.A[pk]) pk = k; }
+      fmax = sp.F[sp.F.length - 1];
+      lines.push({ X: sp.F, Y: sp.A, i0: 1, i1: sp.F.length - 1, color: theme.series[j % 8] });
+      notes.push(model.seriesNames[j] + ' peaks at ' + fmtVal(sp.F[pk]) + ' (period ' + fmtVal(1 / Math.max(sp.F[pk], 1e-300)) + ')');
+    }
+    specCache = { key, lines, ymax: ymax || 1, fmax: fmax || 1, note: notes.join(' · ') };
+  }
+  if (!specCache.lines.length) return false;
+  plot(els.ts, { x0: 0, x1: specCache.fmax, y0: 0, y1: specCache.ymax * 1.1, lines: specCache.lines, xlabel: 'frequency (cycles per ' + model.ind + ')', ylabel: '' });
+  els.tsNote.textContent = specCache.note;
+  return true;
+}
+function exportCsv() {
+  if (!sim || !model) return;
+  const names = [model.ind].concat(model.seriesNames), cols = [sim.histT].concat(sim.hist), n = sim.histT.length, rows = [names.join(',')];
+  for (let i = 0; i < n; i++) rows.push(cols.map(c => { const v = c[i]; return Number.isFinite(v) ? +v.toPrecision(10) : ''; }).join(','));
+  saveTextFile(baseName() + '-series.csv', rows.join('\n') + '\n', 'text/csv').then(m => { els.tsNote.textContent = m + ' (' + n + ' rows)'; });
+}
+let recState = null;
+function toggleRecord() {
+  if (recState) { recState.rec.stop(); return; }
+  if (!els.scene.captureStream || typeof MediaRecorder === 'undefined') { els.recBtn.title = 'This browser cannot record the scene'; return; }
+  const mimes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'], mt = mimes.find(m => MediaRecorder.isTypeSupported(m));
+  if (!mt) { els.recBtn.title = 'This browser cannot record the scene'; return; }
+  const stream = els.scene.captureStream(30), rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 6e6 }), parts = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    const secs = ((performance.now() - recState.t0) / 1000).toFixed(1);
+    recState = null; els.recBtn.textContent = 'Record'; els.recBtn.setAttribute('aria-pressed', 'false');
+    if (parts.length) els.tsNote.textContent = (await saveTextFile(baseName() + '.webm', new Blob(parts, { type: 'video/webm' }))) + ' (' + secs + ' s)';
+  };
+  rec.start(500);
+  recState = { rec, t0: performance.now() }; els.recBtn.textContent = 'Stop recording'; els.recBtn.setAttribute('aria-pressed', 'true');
+  dirty = true;
+}
+// parameter sweep: reruns the model for each value, measures one series, plots the result
+const sw = { el: $('swModal'), par: $('swPar'), from: $('swFrom'), to: $('swTo'), n: $('swN'), dur: $('swDur'), ser: $('swSer'), stat: $('swStat'), run: $('swRun'), csv: $('swCsv'), close: $('swClose'), msg: $('swMsg'), cv: $('swCv'), res: null, stop: false, busy: false };
+function swOpen() {
+  if (!model) return;
+  sw.par.innerHTML = ''; sw.ser.innerHTML = '';
+  model.params.forEach(p => { const o = document.createElement('option'); o.value = p.name; o.textContent = p.name; sw.par.appendChild(o); });
+  model.seriesNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sw.ser.appendChild(o); });
+  const pj = model.params.find(p => p.name === sw.par.value) || model.params[0];
+  if (pj && !sw.from.value) { sw.from.value = +(pj.value * 0.5).toPrecision(3); sw.to.value = +(pj.value * 1.5 || 1).toPrecision(3); }
+  if (!sw.dur.value) sw.dur.value = Math.max(1, +(dt * 2000).toPrecision(2));
+  sw.msg.textContent = model.params.length ? '' : 'This system has no parameters to sweep.';
+  sw.el.hidden = false; swDraw();
+}
+sw.par.addEventListener('change', () => { const p = model.params.find(q => q.name === sw.par.value); if (p) { sw.from.value = +(p.value * 0.5).toPrecision(3); sw.to.value = +(p.value * 1.5 || 1).toPrecision(3); } });
+function swDraw() {
+  const r = sw.res, { ctx, W, H } = fit(sw.cv);
+  if (!r || r.y.length < 1) { ctx.fillStyle = theme.surface; ctx.fillRect(0, 0, W, H); return; }
+  let a = Infinity, b = -Infinity;
+  r.y.forEach(v => { if (Number.isFinite(v)) { if (v < a) a = v; if (v > b) b = v; } });
+  if (!(a <= b)) { a = -1; b = 1; }
+  const pad = (b - a) * 0.1 || 0.5;
+  plot(sw.cv, { x0: r.x[0], x1: r.x[r.x.length - 1] > r.x[0] ? r.x[r.x.length - 1] : r.x[0] + 1, y0: a - pad, y1: b + pad, lines: [{ X: Float64Array.from(r.x), Y: Float64Array.from(r.y), i0: 0, i1: r.y.length - 1, color: theme.series[0] }], xlabel: r.par, ylabel: r.stat + ' of ' + r.ser });
+  const c2 = sw.cv.getContext('2d'), rect = sw.cv.getBoundingClientRect();
+  c2.fillStyle = theme.series[0];
+  const m = { l: 48, r: 14, t: 12, b: 26 }, pw = rect.width - m.l - m.r, ph = rect.height - m.t - m.b, x1 = r.x[r.x.length - 1] > r.x[0] ? r.x[r.x.length - 1] : r.x[0] + 1;
+  r.x.forEach((xv, i) => { if (!Number.isFinite(r.y[i])) return; c2.beginPath(); c2.arc(m.l + (xv - r.x[0]) / (x1 - r.x[0]) * pw, m.t + ph - (r.y[i] - (a - pad)) / (b - a + 2 * pad) * ph, 3, 0, 6.2832); c2.fill(); });
+}
+function swStat(stat, T, Y) {
+  const n = T.length;
+  if (!n) return NaN;
+  if (stat === 'final') return Y[n - 1];
+  let mn = Infinity, mx = -Infinity, s = 0, q = 0;
+  for (let i = 0; i < n; i++) { const v = Y[i]; if (v < mn) mn = v; if (v > mx) mx = v; s += v; q += v * v; }
+  if (stat === 'max') return mx;
+  if (stat === 'min') return mn;
+  if (stat === 'mean') return s / n;
+  if (stat === 'rms') return Math.sqrt(q / n);
+  if (stat === 'p2p') return mx - mn;
+  const sp = spectrum(T, Y, 0, n - 1);
+  if (!sp) return NaN;
+  let pk = 1;
+  for (let k = 1; k < sp.A.length; k++) if (sp.A[k] > sp.A[pk]) pk = k;
+  return sp.F[pk];
+}
+async function swRun() {
+  if (sw.busy) { sw.stop = true; return; }
+  if (!model || !model.params.length) return;
+  const p = model.params.find(q => q.name === sw.par.value), j = model.seriesNames.indexOf(sw.ser.value);
+  const a = parseFloat(sw.from.value), b = parseFloat(sw.to.value), N = Math.max(2, Math.min(200, Math.round(+sw.n.value || 12))), T = parseFloat(sw.dur.value);
+  if (!p || j < 0 || !Number.isFinite(a) || !Number.isFinite(b) || !(T > 0)) { sw.msg.textContent = 'Fill in the range and the run time.'; return; }
+  const steps = Math.max(1, Math.round(T / dt));
+  if (steps * N > 6e6 && !(model.fld && steps * N < 3e6)) { sw.msg.textContent = 'That is ' + (steps * N / 1e6).toFixed(1) + ' million steps. Use fewer points or a shorter run.'; return; }
+  sw.busy = true; sw.stop = false; sw.run.textContent = 'Stop'; sw.csv.disabled = true;
+  const old = p.value, wasRunning = running; running = false;
+  const res = { par: p.name, ser: sw.ser.value, stat: sw.stat.value, x: [], y: [] };
+  sw.res = res;
+  try {
+    for (let k = 0; k < N && !sw.stop; k++) {
+      const v = a + (b - a) * k / (N - 1);
+      p.value = v; resetSim(); running = false;
+      sw.msg.textContent = 'Running ' + p.name + ' = ' + fmtVal(v) + '  (' + (k + 1) + ' of ' + N + ')';
+      const target = sim.steps + steps;
+      while (sim.steps < target && !stopped && !sw.stop) {
+        advanceCore(Math.min(2000, target - sim.steps), false);
+        await new Promise(r => setTimeout(r, 0));
+      }
+      if (sw.stop) break;
+      record();
+      res.x.push(v); res.y.push(swStat(res.stat, sim.histT, sim.hist[j]));
+      swDraw();
+    }
+  } finally {
+    p.value = old; resetSim(); running = wasRunning; syncPlay();
+    sw.busy = false; sw.run.textContent = 'Run sweep'; sw.csv.disabled = !res.y.length;
+    sw.msg.textContent = sw.stop ? 'Stopped after ' + res.y.length + ' points.' : 'Done. ' + res.y.length + ' points.';
+    sw.stop = false; swDraw();
+  }
+}
+sw.run.addEventListener('click', swRun);
+sw.close.addEventListener('click', () => { if (sw.busy) sw.stop = true; sw.el.hidden = true; });
+sw.csv.addEventListener('click', async () => {
+  const r = sw.res; if (!r || !r.y.length) return;
+  sw.msg.textContent = await saveTextFile(baseName() + '-sweep.csv', r.par + ',' + r.stat + '_of_' + r.ser + '\n' + r.x.map((x, i) => x + ',' + r.y[i]).join('\n') + '\n', 'text/csv');
+});
+window.addEventListener('resize', () => { if (!sw.el.hidden) swDraw(); });
+els.tsCsv.addEventListener('click', exportCsv);
+els.tsSweep.addEventListener('click', swOpen);
+els.recBtn.addEventListener('click', toggleRecord);
+els.tsSpec.addEventListener('change', () => { specCache.key = ''; els.tsNote.textContent = ''; dirty = true; });
+
+// ----- drawing tools: shapes and bumps drawn on the scene are written into the Fields text, so they stay editable, saved and exact -----
+const dtEl = { bar: $('drawBar'), mode: $('dtMode'), kind: $('dtKind'), field: $('dtField'), amp: $('dtAmp'), thick: $('dtThick'), undo: $('dtUndo'), imgIn: $('dtImgIn'), msg: $('dtMsg') };
+let dtDrag = null, dtHist = [];
+const dtNz = v => { const r = +v.toPrecision(4); return r === 0 ? 0 : r; };
+const dtSub = (a, v) => { v = dtNz(v); return v === 0 ? a : v < 0 ? '(' + a + ' + ' + (-v) + ')' : '(' + a + ' - ' + v + ')'; };
+const dtMax = list => list.length === 1 ? list[0] : 'max(' + list[0] + ', ' + dtMax(list.slice(1)) + ')';
+const dtMsg = t => { dtEl.msg.textContent = t || ''; };
+function dtSync() {
+  const g = model && model.fld, ok = !!g && !g.oneD;
+  dtEl.bar.hidden = !ok;
+  if (!ok) { dtEl.mode.value = 'off'; dtDrag = null; }
+  const names = ok ? g.names.filter(n => !n.includes("'")) : [], cur = dtEl.field.value;
+  dtEl.field.innerHTML = '';
+  names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; dtEl.field.appendChild(o); });
+  if (names.includes(cur)) dtEl.field.value = cur;
+  dtModeUi();
+}
+function dtModeUi() {
+  const m = dtEl.mode.value, shape = ['circle', 'box', 'pencil'].includes(m);
+  dtEl.kind.parentNode.hidden = !shape && m !== 'image'; dtEl.thick.parentNode.hidden = m !== 'pencil';
+  dtEl.field.parentNode.hidden = dtEl.amp.parentNode.hidden = m !== 'bump';
+  dtEl.imgIn.parentNode.hidden = m !== 'image';
+  els.scene.style.cursor = shape || m === 'bump' ? 'crosshair' : '';
+  dtMsg(m === 'circle' ? 'Drag from the centre to set the radius.' : m === 'box' ? 'Drag from one corner to the opposite corner.' : m === 'pencil' ? 'Draw a thick line.' : m === 'bump' ? 'Drag from the centre to set the width of the bump.' : m === 'image' ? 'Choose a picture; dark parts become obstacles.' : '');
+}
+function dtApply(text, note) {
+  dtHist.push(els.fields.value); if (dtHist.length > 60) dtHist.shift();
+  els.fields.value = text; els.fields.dispatchEvent(new Event('input'));
+  dtMsg(note);
+}
+function dtAddSolid(cond) {
+  const kind = dtEl.kind.value;
+  dtApply(els.fields.value.replace(/\s+$/, '') + '\nsolid ' + cond + ' : ' + kind + '  # drawn\n', 'Added an obstacle (' + kind.split(' ')[0] + '). The simulation restarts.');
+}
+function dtCircle(cx, cy, r) { return dtSub('x', cx) + '^2 + ' + dtSub('y', cy) + '^2 < ' + dtNz(r * r); }
+function dtBox(cx, cy, hw, hh) { return 'min(' + dtNz(hw) + ' - abs(' + dtSub('x', cx) + '), ' + dtNz(hh) + ' - abs(' + dtSub('y', cy) + ')) > 0'; }
+function dtStroke(pts, w) {
+  const min = Math.max(w * 0.6, 1e-9), P = [pts[0]];
+  for (const q of pts) { const l = P[P.length - 1]; if (Math.hypot(q.x - l.x, q.y - l.y) >= min) P.push(q); }
+  if (P.length === 1) return dtCircle(P[0].x, P[0].y, w);
+  const caps = [], w2 = dtNz(w * w);
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], ux = dtNz(b.x - a.x), uy = dtNz(b.y - a.y), L2 = dtNz(ux * ux + uy * uy) || 1e-9;
+    const T = 'min(1, max(0, ((' + dtSub('x', a.x) + ')*' + (ux < 0 ? '(' + ux + ')' : ux) + ' + (' + dtSub('y', a.y) + ')*' + (uy < 0 ? '(' + uy + ')' : uy) + ')/' + L2 + '))';
+    caps.push(w2 + ' - (' + dtSub('x', a.x) + ' - ' + T + '*' + (ux < 0 ? '(' + ux + ')' : ux) + ')^2 - (' + dtSub('y', a.y) + ' - ' + T + '*' + (uy < 0 ? '(' + uy + ')' : uy) + ')^2');
+  }
+  return dtMax(caps) + ' > 0';
+}
+function dtBump(name, A, cx, cy, s) {
+  const term = dtNz(A) + '*exp(-(' + dtSub('x', cx) + '^2 + ' + dtSub('y', cy) + '^2)/' + dtNz(s * s) + ')';
+  const lines = els.fields.value.split('\n'), re = new RegExp('^\\s*init\\s+' + name.replace(/[.*+?^${}()|[\]\\']/g, '\\$&') + '\\s*=');
+  const k = lines.findIndex(l => re.test(l));
+  if (k >= 0) { const m = /^(.*?)(\s*(?:#|\/\/).*)?$/.exec(lines[k]); lines[k] = m[1] + ' + ' + term + (m[2] || ''); }
+  else lines.push('init ' + name + ' = ' + term);
+  dtApply(lines.join('\n'), 'Added a bump to ' + name + '. The simulation restarts from the new initial state.');
+}
+function dtMaskFromImage(img) {
+  const g = model.fld, kind = dtEl.kind.value;
+  let cols = Math.min(g.nx, 64), rects = [];
+  for (; cols >= 6; cols = Math.floor(cols / 1.5)) {
+    const rows = Math.max(2, Math.round(cols * g.ny / g.nx)), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    cv.width = cols; cv.height = rows; cx.drawImage(img, 0, 0, cols, rows);
+    const d = cx.getImageData(0, 0, cols, rows).data, dark = new Uint8Array(cols * rows);
+    for (let c = 0; c < cols * rows; c++) dark[c] = d[c * 4 + 3] > 127 && (0.3 * d[c * 4] + 0.59 * d[c * 4 + 1] + 0.11 * d[c * 4 + 2]) < 128 ? 1 : 0;
+    rects = [];
+    const used = new Uint8Array(cols * rows);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!dark[r * cols + c] || used[r * cols + c]) continue;
+      let w = 1; while (c + w < cols && dark[r * cols + c + w] && !used[r * cols + c + w]) w++;
+      let h = 1;
+      outer: for (; r + h < rows; h++) for (let k = 0; k < w; k++) if (!dark[(r + h) * cols + c + k] || used[(r + h) * cols + c + k]) break outer;
+      for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) used[(r + a) * cols + c + k] = 1;
+      rects.push([c, r, w, h]);
+    }
+    rects.cx = cols; rects.cy = rows;
+    if (rects.length <= 150) { var R = rects; break; }
+  }
+  if (!R) return dtMsg('That picture has too much detail. Try a simpler or smaller one.');
+  if (!R.length) return dtMsg('No dark pixels found in that picture.');
+  const sx = (g.x1 - g.x0) / R.cx, sy = (g.y1 - g.y0) / R.cy, lines = [];
+  for (let i = 0; i < R.length; i += 25) {
+    const part = R.slice(i, i + 25).map(([c, r, w, h]) => dtBox(g.x0 + (c + w / 2) * sx, g.y1 - (r + h / 2) * sy, w * sx / 2, h * sy / 2).replace(/ > 0$/, ''));
+    lines.push('solid ' + dtMax(part) + ' > 0 : ' + kind + '  # drawn from a picture');
+  }
+  dtApply(els.fields.value.replace(/\s+$/, '') + '\n' + lines.join('\n') + '\n', 'Added ' + R.length + ' blocks from the picture.');
+}
+(function () {
+  const c = els.scene;
+  const world = e => { const r = c.getBoundingClientRect(), cam = sim && sim.cam; if (!cam) return null; return { x: cam.cx + (e.clientX - r.left - r.width / 2) / cam.s, y: cam.cy - (e.clientY - r.top - r.height / 2) / cam.s }; };
+  c.addEventListener('pointerdown', e => {
+    const m = dtEl.mode.value;
+    if (dtEl.bar.hidden || !['circle', 'box', 'pencil', 'bump'].includes(m) || e.button) return;
+    const w = world(e); if (!w) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    try { c.setPointerCapture(e.pointerId); } catch (x) { /* moves still arrive */ }
+    dtDrag = { m, a: w, b: w, pts: [w] }; dirty = true;
+  }, true);
+  c.addEventListener('pointermove', e => {
+    if (!dtDrag) return;
+    const w = world(e); if (!w) return;
+    e.stopImmediatePropagation();
+    dtDrag.b = w; if (dtDrag.m === 'pencil') dtDrag.pts.push(w);
+    dirty = true;
+  }, true);
+  const finish = e => {
+    if (!dtDrag) return;
+    const d = dtDrag; dtDrag = null; dirty = true;
+    const g = model && model.fld; if (!g) return;
+    const rad = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y), minR = Math.max(g.dx, g.dy) * 1.2;
+    if (d.m === 'circle') dtAddSolid(dtCircle(d.a.x, d.a.y, Math.max(rad, minR)));
+    else if (d.m === 'box') dtAddSolid(dtBox((d.a.x + d.b.x) / 2, (d.a.y + d.b.y) / 2, Math.max(Math.abs(d.b.x - d.a.x) / 2, minR / 2), Math.max(Math.abs(d.b.y - d.a.y) / 2, minR / 2)));
+    else if (d.m === 'pencil') dtAddSolid(dtStroke(d.pts, Math.max((parseFloat(dtEl.thick.value) || 0) / 2, minR / 2)));
+    else if (d.m === 'bump') dtBump(dtEl.field.value, parseFloat(dtEl.amp.value) || 1, d.a.x, d.a.y, Math.max(rad, minR));
+  };
+  c.addEventListener('pointerup', finish, true);
+  c.addEventListener('pointercancel', () => { dtDrag = null; dirty = true; }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dtDrag) { dtDrag = null; dirty = true; } });
+})();
+function drawToolPreview(ctx, sx, sy, S) {
+  const d = dtDrag; if (!d) return;
+  ctx.save(); ctx.strokeStyle = theme.accent; ctx.fillStyle = theme.accent; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.9;
+  const rad = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
+  if (d.m === 'circle' || d.m === 'bump') { ctx.beginPath(); ctx.arc(sx(d.a.x), sy(d.a.y), rad * S, 0, 6.2832); ctx.stroke(); }
+  else if (d.m === 'box') ctx.strokeRect(sx(Math.min(d.a.x, d.b.x)), sy(Math.max(d.a.y, d.b.y)), Math.abs(d.b.x - d.a.x) * S, Math.abs(d.b.y - d.a.y) * S);
+  else { ctx.setLineDash([]); ctx.lineJoin = ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, (parseFloat(dtEl.thick.value) || 0) * S); ctx.globalAlpha = 0.45; ctx.beginPath(); d.pts.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y)))); ctx.stroke(); }
+  ctx.restore();
+}
+dtEl.mode.addEventListener('change', dtModeUi);
+dtEl.undo.addEventListener('click', () => { if (!dtHist.length) return dtMsg('Nothing to undo.'); els.fields.value = dtHist.pop(); els.fields.dispatchEvent(new Event('input')); dtMsg('Undone.'); });
+dtEl.imgIn.addEventListener('change', () => {
+  const f = dtEl.imgIn.files && dtEl.imgIn.files[0]; dtEl.imgIn.value = '';
+  if (!f || !model || !model.fld) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { try { dtMaskFromImage(img); } finally { URL.revokeObjectURL(url); } };
+  img.onerror = () => { URL.revokeObjectURL(url); dtMsg('Could not read that picture.'); };
+  img.src = url;
+});
 let fvOpts = [], pendingFv = null, fvPeak = 0, fvOff = null, fvBuf = null, fvVecs = [], fvIsos = [], fvVecOn = new Set(), fvPtsOn = new Set(), fvIsoOn = new Set(), fvSeen = new Set(), fvIsoPeak = new Map(), fvSig = '';
 const fvCur = () => (els.fvSel.value ? fvOpts.find(o => o.label === els.fvSel.value) || null : null);
 function buildFieldSel() {
   const g = model.fld;
   els.fieldBar.hidden = !g; els.secCard.hidden = !g;
+  dtSync();
   if (!g) return;
   const keep = els.fvSel.value;
   fvOpts = [];
@@ -5015,6 +5612,7 @@ function drawScene() {
   ctx.globalAlpha = 1;
   drawPoints(ctx, sx, sy);
   drawCurves(ctx, sx, sy);
+  drawToolPreview(ctx, sx, sy, S);
   const pts = model.draws.map((d, k) => ({ x: sx(sim.dx[k][n - 1]), y: sy(sim.dy[k][n - 1]), label: d.label }));
   if (link) {
     ctx.strokeStyle = theme.muted; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
