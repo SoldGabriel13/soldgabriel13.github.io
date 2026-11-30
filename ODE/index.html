@@ -127,6 +127,9 @@ canvas { display: block; width: 100%; height: auto; }
 .field > label, .flabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
 .flabel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 #dtMsg { color: var(--muted); font-size: 12px; flex: 1 1 200px; }
+.colrows { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+.colrow { display: grid; grid-template-columns: 1fr 48px auto; align-items: center; gap: 10px; font-size: 13px; }
+.colrow input[type=color] { width: 48px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
 .tsnote { margin: 0; padding: 0 14px 4px; font-size: 12px; color: var(--muted); min-height: 0; }
 .tsnote:empty { display: none; }
 .flabel .hint { font-weight: 400; text-transform: none; letter-spacing: 0; }
@@ -360,6 +363,9 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           <p><b>Analysis and export:</b> <b>Spectrum</b> (time series card) shows the frequency content of the plotted series. <b>CSV</b> saves every recorded series. <b>Sweep…</b> reruns the system for a range of one parameter and plots a measure of one series (final value, maximum, average, rms, peak to peak or main frequency). <b>Record</b> (scene card) saves a video of the scene. None of these run unless you use them.</p>
         </details>
         <details class="sub"><summary>8. Plots, field sections and layout</summary>
+          <p><b>Data and random numbers:</b> in the Actions box, <code>list hits[2] max 5000</code> makes a list of (x, y) pairs (<code>seed 7</code> fixes the random numbers). <code>push hits x, y</code> adds an entry, <code>clear hits</code> empties it and <code>restart</code> starts the run over without losing the lists. <code>pick(rho)</code> draws a random position of a grid field with probability proportional to it, so <code>at 2.6: push hits pick(screen); restart</code> sends one electron per run and builds up the pattern. In equations you can use <code>rand()</code>, <code>randn()</code>, <code>randint(n)</code>, <code>runs</code> (the number of restarts) and <code>len, mean, std, lmin, lmax, lget</code> on a list. The Data card shows a list as points, a histogram or a density map and saves it as CSV.</p>
+          <p><b>Shapes and colours:</b> in the Draw box, <code>circle c: x, y, r</code> and <code>disk</code> (filled), <code>square s: x, y, side[, angle]</code> and <code>block</code> (filled), <code>rect r: x, y, w, h[, angle]</code>, all with values that may depend on the variables. <b>Colours</b> in the scene bar sets the colour of every element and is saved with the system.</p>
+          <p><b>Recording:</b> <b>Record</b> in the run bar chooses <i>real time</i> (what you see, as it happens) or <i>virtual time</i> (one frame every 1/fps of t, so the video clock is t; slow models record smoothly, and the t label can be burned in). The scene and each graph have their own button and record independently.</p>
           <p><b>Time series:</b> click a chip to show or hide a curve. <b>Window</b> is how many time units stay on screen (0 shows everything), <b>Trail</b> how long the points leave a tail, <b>Speed</b> the playback rate, and <b>Step dt</b> the integration step. <b>Phase:</b> pick any two quantities for the axes.</p>
           <p><b>Field section:</b> cuts a field along a line and plots it as a curve, like F(x, 0). Pick the field, then <b>x at y =</b> (a horizontal cut), <b>y at x =</b> (a vertical cut) or <b>along a line</b> between two points, and drag the slider to move the cut while it runs. A vector field gives each component and its magnitude, a complex field gives Re, Im, |ψ| and the phase. Click a chip to hide a curve, hover the plot to read values, and <b>Pin</b> keeps the current curve as a faint reference so you can watch how it changes. Grey bands are obstacles.</p>
           <p><b>Typeset:</b> shows your equations in LaTeX. Choose dots or d/dt for time derivatives; <b>Vectors</b> picks bold symbols with ∇ (∇u, ∇·F, ∇×F, ∇²u) or the expanded components; <b>Norm</b> shows abs(v) and norm(v) as ‖v‖ or |v|; <b>Partials</b> chooses ∂u/∂x or ∂ₓu; <b>Laplacian</b> chooses ∇², Δ or the explicit sum. The LaTeX button gives source you can copy. Every panel can be hidden, made fullscreen (Esc exits), popped out into a small floating window that stays on top of other windows (only shown in Chromium browsers such as Chrome and Edge; closing it puts the panel back) or resized with its corner grip (double-click the grip to reset). <b>Save / load</b> writes the whole system, the view and your settings as text you can copy and paste back later.</p>
@@ -381,6 +387,9 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
         <label class="mini"><span>Step dt</span><input id="dt" type="number" step="any" min="0.00001" value="0.005"></label>
         <label class="mini"><span>Window</span><input id="win" type="number" step="any" min="0" value="10"></label>
         <label class="mini"><span>Trail</span><input id="trail" type="number" step="any" min="0" value="2"></label>
+        <label class="mini" title="Real time records what you see as it happens. Virtual time takes one frame every 1/fps of t, so the video clock is t."><span>Record</span><select id="recMode"><option value="real">real time</option><option value="virtual">virtual time</option></select></label>
+        <label class="mini"><span>Video fps</span><input id="recFps" type="number" min="1" max="60" step="1" value="30"></label>
+        <label class="mini" title="Burn the value of t into virtual-time videos"><span>t label</span><input id="recStamp" type="checkbox" checked></label>
         <div class="readout"><span id="indLabel">t</span><b id="tval">0.000</b></div>
       </div>
       <p id="status" class="status" role="status" hidden></p>
@@ -399,6 +408,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
             </div>
             <span id="zoomBtns" hidden><button id="zin" class="btn small" type="button" aria-label="Zoom in">+</button> <button id="zout" class="btn small" type="button" aria-label="Zoom out">&minus;</button></span>
             <button id="refit" class="btn small" type="button">Refit view</button>
+            <button id="colBtn" class="btn small" type="button" title="Choose the colour of everything in the scene">Colours</button>
             <button id="recBtn" class="btn small" type="button" aria-pressed="false" title="Record the scene to a video file">Record</button>
           </div>
         </div>
@@ -471,6 +481,22 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           </div>
           <canvas id="phase" role="img" aria-label="Phase portrait of two chosen quantities"></canvas>
         </section>
+        <section class="card" id="dataCard" aria-label="Data" hidden>
+          <div class="cap"><h2>Data</h2>
+            <div class="axes">
+              <label>List <select id="dList"></select></label>
+              <label>View <select id="dView"><option value="scatter">points</option><option value="hist">histogram</option><option value="density">density map</option></select></label>
+              <label><span>x</span> <select id="dComp"></select></label>
+              <label>y <select id="dComp2"></select></label>
+              <label>Bins <input id="dBins" type="number" min="4" max="200" value="40" style="width:60px"></label>
+              <label title="Also draw the points of two-value lists in the scene"><input type="checkbox" id="dScene" checked> In scene</label>
+              <button id="dClear" class="btn small" type="button" title="Empty every list and count the runs from zero">Clear</button>
+              <button id="dCsv" class="btn small" type="button" title="Save this list as a CSV file">CSV</button>
+            </div>
+          </div>
+          <canvas id="dataCv" role="img" aria-label="Collected data"></canvas>
+          <p id="dNote" class="tsnote" aria-live="polite"></p>
+        </section>
         <section class="card" id="secCard" aria-label="Field section" hidden>
           <div class="cap"><h2>Field section</h2>
             <div class="axes secax">
@@ -487,6 +513,15 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
         </section>
       </div>
     </section>
+  </div>
+</div>
+
+<div id="colModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="colTitle">
+    <h2 id="colTitle">Colours</h2>
+    <p class="help" style="margin:0">Pick the colour of anything drawn in the scene. The choices are saved with the system.</p>
+    <div id="colRows" class="colrows"></div>
+    <div class="row"><button id="colAll" class="btn small" type="button">Reset all</button><button id="colClose" class="btn small primary" type="button">Done</button></div>
   </div>
 </div>
 
@@ -567,6 +602,61 @@ const FUNCS = {
 const ARITY = { atan2: 2, pow: 2, mod: 2, ifelse: 3, min: -1, max: -1, hypot: -1 };
 const FIELD_FN = new Set(['Dx', 'Dy', 'Dxx', 'Dyy', 'Dxy', 'sample', 'fsum', 'fmax']);
 const CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
+// ----- data lists and random numbers: rand(), randn(), lists you push values into, pick(field) -----
+const DATA = { lists: new Map(), runs: 0, rng: Math.random, seed: null, restart: false };
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function dataSync(decls, seed) {
+  const next = new Map();
+  for (const d of decls || []) {
+    const old = DATA.lists.get(d.name);
+    if (old && old.dim === d.dim) { old.max = d.max; next.set(d.name, old); } else next.set(d.name, { name: d.name, dim: d.dim, max: d.max, v: [], n: 0, rev: 0 });
+  }
+  DATA.lists = next;
+  if (seed !== DATA.seed || (seed != null && !DATA.seeded)) { DATA.seed = seed; DATA.rng = seed == null ? Math.random : mulberry32(seed >>> 0); DATA.seeded = seed != null; }
+}
+function dataClear(name) {
+  const clr = L => { L.v = []; L.n = 0; L.rev++; };
+  if (name) { const L = DATA.lists.get(name); if (L) clr(L); } else { DATA.lists.forEach(clr); DATA.runs = 0; }
+}
+function listPush(L, vals) {
+  for (let i = 0; i < L.dim; i++) L.v.push(Number.isFinite(vals[i]) ? vals[i] : 0);
+  L.n++;
+  if (L.n > L.max) { const cut = Math.max(1, Math.floor(L.max * 0.05)); L.v.splice(0, cut * L.dim); L.n -= cut; }
+  L.rev++;
+}
+const randn = () => { let u = 0, v = 0; while (u === 0) u = DATA.rng(); v = DATA.rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function listStat(fn, name, i, k) {
+  const L = DATA.lists.get(name);
+  if (!L) return NaN;
+  const n = L.n, d = L.dim, kk = Math.min(d - 1, Math.max(0, Math.round(k) || 0));
+  if (fn === 'len') return n;
+  if (fn === 'lget') { let ii = Math.round(i); if (ii < 0) ii += n; return ii >= 0 && ii < n ? L.v[ii * d + kk] : NaN; }
+  if (!n) return NaN;
+  let s = 0, q = 0, mn = Infinity, mx = -Infinity;
+  for (let a = 0; a < n; a++) { const v = L.v[a * d + kk]; s += v; q += v * v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  if (fn === 'mean') return s / n;
+  if (fn === 'lmin') return mn;
+  if (fn === 'lmax') return mx;
+  return Math.sqrt(Math.max(0, q / n - (s / n) * (s / n)));
+}
+// a random position, chosen with probability proportional to the (positive part of the) field in each cell
+function fieldPick(k) {
+  if (typeof GPUHOOK !== 'undefined' && GPUHOOK.sync) GPUHOOK.sync(k);
+  const a = FRT.arr[k], nx = FRT.nx, ny = FRT.ny, j0 = FRT.oneD ? 1 : 0, j1 = FRT.oneD ? 2 : ny;
+  if (!a) return null;
+  let tot = 0;
+  for (let j = j0; j < j1; j++) for (let i = 0; i < nx; i++) { const v = a[j * nx + i]; if (v > 0 && Number.isFinite(v)) tot += v; }
+  if (!(tot > 0)) return null;
+  let r = DATA.rng() * tot;
+  for (let j = j0; j < j1; j++) for (let i = 0; i < nx; i++) {
+    const v = a[j * nx + i];
+    if (!(v > 0) || !Number.isFinite(v)) continue;
+    r -= v;
+    if (r <= 0) return [FRT.x0 + (i + DATA.rng() - 0.5) * FRT.dx, FRT.y0 + (j + (FRT.oneD ? 0 : DATA.rng() - 0.5)) * FRT.dy];
+  }
+  return null;
+}
+
 
 const NAME = '[\\p{L}_][\\p{L}\\p{N}_]*';
 const RE_ID = new RegExp(NAME + "'*", 'uy');
@@ -724,6 +814,27 @@ function compileExpr(src, resolve, ctx) {
   }
   // D(expr, var), integral(expr, u, from, to[, points]) and user-defined functions
   function special(name) {
+    if (name === 'rand' || name === 'randn' || name === 'randint') {
+      p++;
+      const args = [];
+      if (!isOp(')')) { args.push(cmp()); while (isOp(',')) { p++; args.push(cmp()); } }
+      expect(')');
+      if (name === 'randn') return args.length === 0 ? () => randn() : e => args[0](e) + (args.length > 1 ? args[1](e) : 1) * randn();
+      if (name === 'randint') { if (args.length !== 2) throw new Error('randint needs two numbers: randint(a, b)'); return e => { const a = Math.ceil(args[0](e)), b = Math.floor(args[1](e)); return a + Math.floor(DATA.rng() * (b - a + 1)); }; }
+      if (args.length === 0) return () => DATA.rng();
+      if (args.length === 1) return e => DATA.rng() * args[0](e);
+      return e => { const a = args[0](e); return a + (args[1](e) - a) * DATA.rng(); };
+    }
+    if (ctx.lists && ctx.lists.size && ['len', 'mean', 'std', 'lget', 'lmin', 'lmax'].includes(name)) {
+      p++;
+      const v = toks[p++];
+      if (!v || v.t !== 'id' || !ctx.lists.has(v.v)) throw new Error(name + ' needs a list name first. Lists: ' + Array.from(ctx.lists.keys()).join(', '));
+      let ii = null, kk = null;
+      if (name === 'lget') { expect(','); ii = cmp(); }
+      if (isOp(',')) { p++; kk = cmp(); }
+      expect(')');
+      return e => listStat(name, v.v, ii ? ii(e) : 0, kk ? kk(e) : 0);
+    }
     if (ctx.fld && FIELD_FN.has(name)) {
       p++;
       const v = toks[p++];
@@ -1060,7 +1171,7 @@ function parseActs(text) {
   const acts = [], errs = [];
   text.split('\n').forEach((raw, i) => {
     const s = raw.replace(/(#|\/\/).*$/, '').trim();
-    if (!s) return;
+    if (!s || /^(list\s|seed\s+\d)/i.test(s)) return;
     const line = i + 1, m = /^(when|at|every|action)\b\s*([^:]*?)\s*:\s*(.*)$/i.exec(s);
     let kind, head, body;
     if (m) { kind = m[1].toLowerCase(); head = m[2]; body = m[3]; }
@@ -1680,7 +1791,7 @@ function fieldPass(m, k, fn, h, mode) {
 function fieldHelpers(m) { for (const hp of m.fld.helpers) fieldPass(m, hp.k, hp.fn, 0, 0); }
 function fieldInit(m, y) {
   const g = m.fld, N = g.nx * g.ny;
-  FRT.nx = g.nx; FRT.ny = g.ny; FRT.x0 = g.x0; FRT.y0 = g.y0; FRT.dx = g.dx; FRT.dy = g.dy; FRT.periodic = g.bc === 'periodic'; FRT.extrap = g.bc === 'extrapolate';
+  FRT.oneD = !!g.oneD; FRT.nx = g.nx; FRT.ny = g.ny; FRT.x0 = g.x0; FRT.y0 = g.y0; FRT.dx = g.dx; FRT.dy = g.dy; FRT.periodic = g.bc === 'periodic'; FRT.extrap = g.bc === 'extrapolate';
   FRT.arr = g.names.map(() => new Float64Array(N));
   FRT.dirty = new Uint8Array(g.names.length); GPUHOOK.auth = 'cpu';
   FRT.tmp = new Float64Array(N); FRT.step = 0; FRT.bad = false; FRT.sums = { step: -1, v: new Map() };
@@ -1984,7 +2095,7 @@ function buildModel(T0) {
   X.errs.forEach(e => err(e.k, e.line, e.msg));
   const di = detectInd(T.eq), ind = di.ind;
   if (di.error) err('eq', di.error.line, di.error.msg);
-  const reserved = n => n === ind || n === 'D' || n === 'integral' || FIELD_FN.has(n) || has(FUNCS, n) || has(CONSTS, n);
+  const reserved = n => n === ind || n === 'D' || n === 'integral' || n === 'runs' || n === 'rand' || n === 'randn' || n === 'randint' || FIELD_FN.has(n) || has(FUNCS, n) || has(CONSTS, n);
 
   const odes = [], helpers = [], implicit = [];
   let stopDef = null;
@@ -2071,11 +2182,22 @@ function buildModel(T0) {
   const scope = new Map();
   stateNames.forEach((n, i) => scope.set(n, 1 + i));
   params.forEach((p, j) => scope.set(p.name, pBase + j));
+  const runsSlot = alloc();
+  scope.set('runs', runsSlot); env[runsSlot] = DATA.runs;
   const resolve = n => (n === ind ? 0 : scope.has(n) ? scope.get(n) : -1);
 
   // user functions and vector fields: f(a, b) = expr, F(x, y) = (fx, fy)
   const fns = new Map(), fieldDefs = [], shadeDefs = [];
-  const ctx = { fns, alloc, hBase, nH, fld: null };
+  const ctx = { fns, alloc, hBase, nH, fld: null, lists: new Map() };
+  const listDecls = [];
+  let seedVal = null;
+  for (const raw of (T.acts || '').split('\n')) {
+    const ln = raw.replace(/(#|\/\/).*$/, '').trim();
+    let lm = new RegExp('^list\\s+(' + NAME + ')(?:\\s*\\[\\s*(\\d)\\s*\\])?(?:\\s+max\\s+(\\d+))?$', 'iu').exec(ln);
+    if (lm) { const dim = lm[2] ? Math.min(6, Math.max(1, +lm[2])) : 1; if (!ctx.lists.has(lm[1])) { ctx.lists.set(lm[1], dim); listDecls.push({ name: lm[1], dim, max: lm[3] ? Math.min(1e6, +lm[3]) : 20000 }); } continue; }
+    lm = /^seed\s+(\d+)$/i.exec(ln);
+    if (lm) seedVal = +lm[1];
+  }
 
   // fields on a grid: grid / boundary / scalar / init / rate equations / helper fields
   const fp = { grid: null, bc: { kind: 'reflect', w: 12, s: 8 }, decl: [], inits: [], rates: [], helpers: [], regs: [] };
@@ -2221,8 +2343,28 @@ function buildModel(T0) {
     try {
       const stmts = a.stmts.map(st => {
         if (/^stop$/i.test(st)) return { kind: 'stop' };
+        if (/^restart$/i.test(st)) return { kind: 'restart' };
+        let dm = new RegExp('^clear\\s+(' + NAME + ')$', 'iu').exec(st);
+        if (dm) { if (!ctx.lists.has(dm[1])) throw new Error("'" + dm[1] + "' is not a list. Declare it with: list " + dm[1]); return { kind: 'clear', list: dm[1] }; }
+        dm = new RegExp('^push\\s+(' + NAME + ')\\s*(.*)$', 'iu').exec(st);
+        if (dm) {
+          if (!ctx.lists.has(dm[1])) throw new Error("'" + dm[1] + "' is not a list. Declare it with: list " + dm[1] + (dm[1] ? '[2]' : ''));
+          const dim = ctx.lists.get(dm[1]);
+          let rest = dm[2].trim();
+          const pk = new RegExp('^(?:=\\s*)?pick\\s*\\(\\s*(' + NAME + ')\\s*\\)$', 'iu').exec(rest);
+          if (pk) {
+            if (!ctx.fld || !fidx.has(pk[1])) throw new Error("pick needs a scalar field of the grid, and '" + pk[1] + "' is not one");
+            if (dim < 2) throw new Error('pick gives a position (x, y), so declare the list with two values: list ' + dm[1] + '[2]');
+            return { kind: 'pick', list: dm[1], k: fidx.get(pk[1]) };
+          }
+          rest = rest.replace(/^=\s*/, '');
+          if (rest[0] === '(' && matchClose(rest, 0) === rest.length - 1 && splitTop(rest.slice(1, -1)).length > 1) rest = rest.slice(1, -1);
+          const fns = splitTop(rest).map(q => compileExpr(q, resolve, ctx));
+          if (fns.length !== dim) throw new Error("'" + dm[1] + "' holds " + dim + ' value' + (dim > 1 ? 's' : '') + ' per entry, but ' + fns.length + ' were given');
+          return { kind: 'push', list: dm[1], fns };
+        }
         const mm = new RegExp('^set\\s+(' + NAME + "'*)\\s*(?:=|to\\b)\\s*(.+)$", 'iu').exec(st);
-        if (!mm) throw new Error("Cannot read '" + st + "'. Write set x to 1, or stop");
+        if (!mm) throw new Error("Cannot read '" + st + "'. Write set x to 1, push list value, clear list, restart, or stop");
         const nm = mm[1], si = stateNames.indexOf(nm), pj = params.findIndex(q => q.name === nm);
         if (si < 0 && !(pj >= 0 && pScope.has(nm))) {
           const base = nm.replace(/'+$/, '');
@@ -2317,7 +2459,7 @@ function buildModel(T0) {
     } catch (e) { err('ic', L.line, e.message); }
   }
 
-  const draws = [], curves = [];
+  const draws = [], curves = [], shapes = [];
   let viewBox = null;
   for (const L of cleanLines(T.draw)) {
     try {
@@ -2346,6 +2488,13 @@ function buildModel(T0) {
         else if (ix(base) >= 0) { ks = [ix(base)]; kind = 'sca'; }
         else throw new Error("'" + base + "' is not a field. A curve needs a scalar, vector or complex field");
         curves.push({ label: cm[1].trim(), ks, kind, fy: parts[1] ? c(parts[1]) : null });
+        continue;
+      }
+      const shm = /^(circle|disk|square|block|rect)\s+(.+)$/i.exec(label);
+      if (shm) {
+        const kd = shm[1].toLowerCase(), need = kd === 'circle' || kd === 'disk' ? [3, 3] : kd === 'rect' ? [4, 5] : [3, 4];
+        if (parts.length < need[0] || parts.length > need[1]) throw new Error(kd === 'circle' || kd === 'disk' ? 'Write it as: ' + kd + ' name: x, y, radius' : kd === 'rect' ? 'Write it as: rect name: x, y, width, height   (and an optional angle)' : 'Write it as: ' + kd + ' name: x, y, side   (and an optional angle)');
+        shapes.push({ kind: kd === 'block' ? 'square' : kd, fill: kd === 'disk' || kd === 'block', label: shm[2].trim(), fns: parts.map(q => c(q)) });
         continue;
       }
       const am = /^arrow\s+(.*)$/i.exec(label);
@@ -2420,7 +2569,7 @@ function buildModel(T0) {
     model: {
       ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns,
       params: params.map((p, j) => ({ name: p.name, src: p.src, slot: pBase + j, value: env[pBase + j] })),
-      ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
+      shapes, runsSlot, lists: listDecls, seed: seedVal, ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
     }
   };
 }
@@ -3253,6 +3402,41 @@ const PRESET_JSON = [
     }
   },
   {
+    "id": "double-slit-electrons",
+    "name": "Quantum mechanics: electrons hitting a screen one by one (double slit)",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [],
+    "functions": [],
+    "parameters": [],
+    "initial": [],
+    "draw": [],
+    "actions": [
+      "# every run sends one electron; when it reaches the screen, its landing spot is drawn at random",
+      "# from |psi|^2 (pick), stored in the list, and the simulation restarts. Watch the fringes build up.",
+      "list hits[2] max 20000",
+      "at 2.6: push hits pick(screen); restart"
+    ],
+    "fields": [
+      "grid 100 x 100 on -10..10, -10..10",
+      "boundary absorb 10 6",
+      "complex psi",
+      "init psi = exp(-((x + 6)^2 + y^2)/2)*exp(i*4*x)",
+      "psi' = i*(0.5*lap(psi) - V*psi)",
+      "V = 60*ifelse(abs(x - 2) < 0.3, ifelse(abs(abs(y) - 1.6) < 0.6, 0, 1), 0)",
+      "rho = abs(psi)^2",
+      "screen = rho*ifelse(abs(x - 6.5) < 0.3, 1, 0)"
+    ],
+    "settings": {
+      "dt": 0.005,
+      "speed": 8,
+      "window": 0,
+      "trail": 0,
+      "joinPoints": false,
+      "fieldView": { "show": "rho", "arrows": false, "range": 0.4 }
+    }
+  },
+  {
     "id": "schrodinger-observed",
     "name": "Quantum mechanics: observing the electron at a slit (collapse)",
     "app": "ode-sandbox",
@@ -3554,6 +3738,7 @@ function presetFromSaved(o) {
     eq: asText(o.equations), funcs: asText(o.functions), params: asText(o.parameters), ic: asText(o.initial), draw: asText(o.draw), acts: asText(o.actions), fields: asText(o.fields),
     fv: st.fieldView && typeof st.fieldView === 'object' ? st.fieldView : null,
     layout: st.layout && typeof st.layout === 'object' ? st.layout : null,
+    colors: st.colors && typeof st.colors === 'object' ? st.colors : null,
     sec: st.section && typeof st.section === 'object' ? st.section : null,
     link: !!st.joinPoints, speed: num(st.speed, 1), dt: Math.max(1e-5, num(st.dt, 0.005)), win: Math.max(0, num(st.window, 10)), trail: Math.max(0, num(st.trail, 2)),
     show: Array.isArray(st.show) && st.show.length ? st.show : null, phase: Array.isArray(st.phase) && st.phase[0] ? st.phase : null,
@@ -4039,7 +4224,7 @@ function newSim(m) {
     t: 0, y: Float64Array.from(m.ic), steps: 0,
     scratch: { k1: z(), k2: z(), k3: z(), k4: z(), tmp: z() },
     histT: [], hist: m.serIdx.map(() => []),
-    dx: m.draws.map(() => []), dy: m.draws.map(() => []), seg2: m.draws.map(() => null),
+    dx: m.draws.map(() => []), dy: m.draws.map(() => []), seg2: m.draws.map(() => null), shp: [],
     view: null, cam: null, evs: []
   };
 }
@@ -4057,6 +4242,14 @@ function growView(x, y) {
   if (x < v.x0) v.x0 = x; if (x > v.x1) v.x1 = x;
   if (y < v.y0) v.y0 = y; if (y > v.y1) v.y1 = y;
 }
+function shapeVals(m, env) {
+  if (!m.shapes || !m.shapes.length) { sim.shp = []; return; }
+  sim.shp = m.shapes.map(sh => {
+    const a = sh.fns.map(fn => fn(env)), r = sh.kind === 'circle' || sh.kind === 'disk' ? Math.abs(a[2]) : sh.kind === 'rect' ? Math.hypot(a[2], a[3]) / 2 : Math.abs(a[2]) * 0.7072;
+    if (a.every(Number.isFinite)) { growView(a[0] - r, a[1] - r); growView(a[0] + r, a[1] + r); }
+    return a;
+  });
+}
 function record() {
   const m = model, env = m.env;
   m.snapshot(sim.t, sim.y);
@@ -4068,6 +4261,7 @@ function record() {
     growView(x, y);
     if (d.gx) { const gx = d.gx(env), gy = d.gy(env); sim.seg2[k] = [gx, gy]; growView(gx, gy); }
   }
+  shapeVals(m, env);
   if (sim.histT.length > MAXH) {
     const cut = MAXH >> 2;
     sim.histT.splice(0, cut);
@@ -4079,6 +4273,7 @@ function record() {
 function resetSim() {
   sim = newSim(model);
   model.params.forEach(p => { model.env[p.slot] = p.value; });
+  model.env[model.runsSlot] = DATA.runs;
   syncSliders();
   if (model.fld) { fieldInit(model, sim.y); gpuUpload(model); }
   seedView();
@@ -4121,10 +4316,14 @@ function logEv(label) {
 function runStmts(stmts) {
   const env = model.env;
   model.snapshot(sim.t, sim.y);
-  const vals = stmts.map(st => (st.kind === 'stop' ? 0 : st.fn(env)));
+  const vals = stmts.map(st => (st.kind === 'state' || st.kind === 'param' ? st.fn(env) : st.kind === 'push' ? st.fns.map(g => g(env)) : 0));
   let stop = false, par = false;
   stmts.forEach((st, i) => {
     if (st.kind === 'stop') { stop = true; return; }
+    if (st.kind === 'restart') { DATA.restart = true; return; }
+    if (st.kind === 'clear') { dataClear(st.list); return; }
+    if (st.kind === 'push') { const L = DATA.lists.get(st.list); if (L) listPush(L, vals[i]); return; }
+    if (st.kind === 'pick') { const L = DATA.lists.get(st.list), pt = fieldPick(st.k); if (L && pt) { const row = new Array(L.dim).fill(0); row[0] = pt[0]; row[1] = pt[1]; listPush(L, row); } return; }
     const v = vals[i];
     if (!Number.isFinite(v)) return;
     if (st.kind === 'state') sim.y[st.idx] = v; else { env[st.slot] = v; par = true; }
@@ -4139,6 +4338,7 @@ function doAction(label, stmts) {
   record();
   if (stop) halt('action', label);
   dirty = true;
+  if (DATA.restart) { DATA.restart = false; DATA.runs++; resetSim(); return true; }
   return stop;
 }
 function fireEvents() {
@@ -4198,6 +4398,7 @@ function rebuildDraws() {
       if (m.draws[k].gx) { const gx = m.draws[k].gx(env), gy = m.draws[k].gy(env); sim.seg2[k] = [gx, gy]; growView(gx, gy); }
     }
   }
+  shapeVals(m, env);
   dirty = true;
 }
 function halt(kind, label) {
@@ -4627,6 +4828,7 @@ function applyModel(kind) {
   const same = !!old && !!sim && old.stateNames.join('|') === m.stateNames.join('|') && old.serIdx.length === m.serIdx.length && ((old.fld && old.fld.sig) || '') === ((m.fld && m.fld.sig) || '');
   if (same && m.fld) { m.fld.edgeIdx = old.fld.edgeIdx; m.fld.edgeS = old.fld.edgeS; m.fld.wallIdx = old.fld.wallIdx; }
   model = m;
+  dataSync(m.lists, m.seed);
   gpuAttach(m);
   if (kind === 'params' && same) {
     if (sim.evs.length !== m.events.length) initEvents();
@@ -4639,6 +4841,7 @@ function applyModel(kind) {
     if (kind === 'all' && stopped === false && !running) { /* stay paused */ }
   }
   rebuildUI();
+  dataBuild();
   dirty = true;
   return true;
 }
@@ -4960,24 +5163,144 @@ function exportCsv() {
   for (let i = 0; i < n; i++) rows.push(cols.map(c => { const v = c[i]; return Number.isFinite(v) ? +v.toPrecision(10) : ''; }).join(','));
   saveTextFile(baseName() + '-series.csv', rows.join('\n') + '\n', 'text/csv').then(m => { els.tsNote.textContent = m + ' (' + n + ' rows)'; });
 }
-let recState = null;
-function toggleRecord() {
-  if (recState) { recState.rec.stop(); return; }
-  if (!els.scene.captureStream || typeof MediaRecorder === 'undefined') { els.recBtn.title = 'This browser cannot record the scene'; return; }
-  const mimes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'], mt = mimes.find(m => MediaRecorder.isTypeSupported(m));
-  if (!mt) { els.recBtn.title = 'This browser cannot record the scene'; return; }
-  const stream = els.scene.captureStream(30), rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 6e6 }), parts = [];
-  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
-  rec.onstop = async () => {
-    stream.getTracks().forEach(t => t.stop());
-    const secs = ((performance.now() - recState.t0) / 1000).toFixed(1);
-    recState = null; els.recBtn.textContent = 'Record'; els.recBtn.setAttribute('aria-pressed', 'false');
-    if (parts.length) els.tsNote.textContent = (await saveTextFile(baseName() + '.webm', new Blob(parts, { type: 'video/webm' }))) + ' (' + secs + ' s)';
-  };
-  rec.start(500);
-  recState = { rec, t0: performance.now() }; els.recBtn.textContent = 'Stop recording'; els.recBtn.setAttribute('aria-pressed', 'true');
+// ----- recording: real time (what you see, as it happens) or virtual time (one frame every 1/fps of t, so the video clock is t) -----
+const REC = new Map();           // canvas id -> recorder, so every graph records on its own
+const recMode = $('recMode'), recFps = $('recFps'), recStamp = $('recStamp');
+const recSrc = id => $(id);
+const recFpsVal = () => Math.max(1, Math.min(60, Math.round(+recFps.value) || 30));
+function recBtnFor(id) { return id === 'scene' ? els.recBtn : document.querySelector('[data-rec="' + id + '"]'); }
+function recLabel(id) { const b = recBtnFor(id); if (!b) return; const on = REC.has(id); b.textContent = on ? 'Stop' + (id === 'scene' ? ' recording' : ' rec') : (id === 'scene' ? 'Record' : 'Rec'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+// -- minimal WebM writer --
+const EB = {
+  num(v, n) { const a = new Uint8Array(n); for (let i = n - 1; i >= 0; i--) { a[i] = v % 256; v = Math.floor(v / 256); } return a; },
+  uint(v) { let n = 1; while (n < 6 && v >= Math.pow(256, n)) n++; return EB.num(v, n); },
+  size(n) { const a = EB.num(n, 8); a[0] = 1; return a; },
+  cat(list) { let n = 0; list.forEach(a => { n += a.length; }); const o = new Uint8Array(n); let p = 0; list.forEach(a => { o.set(a, p); p += a.length; }); return o; },
+  el(id, data) { return EB.cat([new Uint8Array(id), EB.size(data.length), data]); },
+  u(id, v) { return EB.el(id, EB.uint(v)); },
+  f(id, v) { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return EB.el(id, b); },
+  s(id, str) { return EB.el(id, new TextEncoder().encode(str)); }
+};
+function webmFile(chunks, w, h, fps, codec) {
+  const ms = ts => Math.round(ts / 1000), last = chunks.length ? ms(chunks[chunks.length - 1].ts) + Math.round(1000 / fps) : 0;
+  const head = EB.el([0x1A, 0x45, 0xDF, 0xA3], EB.cat([EB.u([0x42, 0x86], 1), EB.u([0x42, 0xF7], 1), EB.u([0x42, 0xF2], 4), EB.u([0x42, 0xF3], 8), EB.s([0x42, 0x82], 'webm'), EB.u([0x42, 0x87], 4), EB.u([0x42, 0x85], 2)]));
+  const info = EB.el([0x15, 0x49, 0xA9, 0x66], EB.cat([EB.u([0x2A, 0xD7, 0xB1], 1e6), EB.f([0x44, 0x89], last), EB.s([0x4D, 0x80], 'ODE Sandbox'), EB.s([0x57, 0x41], 'ODE Sandbox')]));
+  const tr = EB.el([0x16, 0x54, 0xAE, 0x6B], EB.el([0xAE], EB.cat([EB.u([0xD7], 1), EB.u([0x73, 0xC5], 1), EB.u([0x83], 1), EB.s([0x86], codec === 'vp9' ? 'V_VP9' : 'V_VP8'), EB.el([0xE0], EB.cat([EB.u([0xB0], w), EB.u([0xBA], h)]))])));
+  const clusters = [], cues = [];
+  let off = 0, i = 0;
+  const pre = EB.cat([info, tr]);
+  off = pre.length;
+  while (i < chunks.length) {
+    let j = i + 1;
+    while (j < chunks.length && !chunks[j].key && ms(chunks[j].ts) - ms(chunks[i].ts) < 30000) j++;
+    const t0 = ms(chunks[i].ts), blocks = [EB.u([0xE7], t0)];
+    for (let k = i; k < j; k++) {
+      const rel = ms(chunks[k].ts) - t0, hd = new Uint8Array([0x81, (rel >> 8) & 255, rel & 255, chunks[k].key ? 0x80 : 0]);
+      blocks.push(EB.el([0xA3], EB.cat([hd, chunks[k].data])));
+    }
+    const cl = EB.el([0x1F, 0x43, 0xB6, 0x75], EB.cat(blocks));
+    cues.push(EB.el([0xBB], EB.cat([EB.u([0xB3], t0), EB.el([0xB7], EB.cat([EB.u([0xF7], 1), EB.u([0xF1], off)]))])));
+    clusters.push(cl); off += cl.length; i = j;
+  }
+  const cu = EB.el([0x1C, 0x53, 0xBB, 0x6B], EB.cat(cues));
+  return new Blob([head, EB.el([0x18, 0x53, 0x80, 0x67], EB.cat([pre, ...clusters, cu]))], { type: 'video/webm' });
+}
+function recFinish(id, msg) {
+  REC.delete(id); recLabel(id);
+  els.tsNote.textContent = msg;
   dirty = true;
 }
+async function recStart(id) {
+  const cv = recSrc(id);
+  if (!cv || !cv.width) return;
+  const virtual = recMode.value === 'virtual', fps = recFpsVal(), label = id === 'scene' ? '' : '-' + id;
+  if (!virtual) {
+    if (!cv.captureStream || typeof MediaRecorder === 'undefined') { els.tsNote.textContent = 'This browser cannot record video.'; return; }
+    const mt = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    if (!mt) { els.tsNote.textContent = 'This browser cannot record video.'; return; }
+    const stream = cv.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 6e6 }), parts = [], t0 = performance.now();
+    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const secs = ((performance.now() - t0) / 1000).toFixed(1), r = REC.get(id);
+      REC.delete(id); recLabel(id);
+      if (parts.length) els.tsNote.textContent = (await saveTextFile(baseName() + label + '.webm', new Blob(parts, { type: 'video/webm' }))) + ' (' + secs + ' s, real time)';
+    };
+    rec.start(500); REC.set(id, { virtual: false, rec }); recLabel(id); dirty = true;
+    return;
+  }
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') { els.tsNote.textContent = 'Virtual-time recording needs WebCodecs, which this browser does not have. Use real time instead.'; return; }
+  const w = cv.width - (cv.width % 2), h = cv.height - (cv.height % 2), scale = Math.min(1, 1920 / w), W = Math.max(2, Math.round(w * scale / 2) * 2), H = Math.max(2, Math.round(h * scale / 2) * 2);
+  let codec = null, cfg = null;
+  for (const c of ['vp09.00.10.08', 'vp8']) {
+    const t = { codec: c, width: W, height: H, bitrate: 6e6, framerate: fps };
+    try { const s = await VideoEncoder.isConfigSupported(t); if (s && s.supported) { codec = c === 'vp8' ? 'vp8' : 'vp9'; cfg = t; break; } } catch (e) { /* try the next codec */ }
+  }
+  if (!cfg) { els.tsNote.textContent = 'No supported video codec for virtual-time recording in this browser.'; return; }
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const r = { virtual: true, fps, W, H, codec, chunks: [], k: 0, t0: sim ? sim.t : 0, err: null, off, label, stamp: recStamp.checked };
+  r.enc = new VideoEncoder({ output: (ch) => { const d = new Uint8Array(ch.byteLength); ch.copyTo(d); r.chunks.push({ ts: ch.timestamp, key: ch.type === 'key', data: d }); }, error: e => { r.err = e; } });
+  r.enc.configure(cfg);
+  REC.set(id, r); recLabel(id);
+  recCapture(id);
+  dirty = true;
+}
+function recCapture(id) {
+  const r = REC.get(id), cv = recSrc(id);
+  if (!r || !r.virtual || !cv) return;
+  const x = r.off.getContext('2d');
+  x.drawImage(cv, 0, 0, r.W, r.H);
+  if (r.stamp && sim) {
+    const txt = model.ind + ' = ' + sim.t.toFixed(3);
+    x.font = '600 ' + Math.max(12, Math.round(r.H / 32)) + 'px ' + MONO; const m = x.measureText(txt).width, pad = 8, fh = Math.max(12, Math.round(r.H / 32));
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(8, 8, m + 2 * pad, fh + 2 * pad - 4);
+    x.fillStyle = '#fff'; x.textBaseline = 'top'; x.fillText(txt, 8 + pad, 8 + pad - 2);
+  }
+  const vf = new VideoFrame(r.off, { timestamp: Math.round(r.k * 1e6 / r.fps) });
+  r.enc.encode(vf, { keyFrame: r.k % 30 === 0 });
+  vf.close(); r.k++;
+}
+async function recStop(id) {
+  const r = REC.get(id);
+  if (!r) return;
+  if (!r.virtual) { r.rec.stop(); return; }
+  REC.delete(id); recLabel(id);
+  try { await r.enc.flush(); r.enc.close(); } catch (e) { r.err = r.err || e; }
+  if (r.err || !r.chunks.length) { els.tsNote.textContent = 'The recording failed' + (r.err ? ': ' + r.err.message : '.'); return; }
+  const blob = webmFile(r.chunks, r.W, r.H, r.fps, r.codec);
+  els.tsNote.textContent = (await saveTextFile(baseName() + r.label + '-virtual.webm', blob)) + ' (' + (r.k / r.fps).toFixed(2) + ' s of video = ' + (r.k / r.fps).toFixed(2) + ' ' + (model ? model.ind : 't') + ' units, ' + r.k + ' frames)';
+}
+const recVirtualActive = () => { for (const r of REC.values()) if (r.virtual) return true; return false; };
+// advance the simulation so that every virtual recorder gets a frame at each multiple of 1/fps of t
+function advanceVirtual(n) {
+  let left = n, guard = 0;
+  while (left > 0 && ++guard < 4000) {
+    let next = Infinity;
+    REC.forEach(r => { if (!r.virtual) return; if (sim.t < r.t0 + (r.k - 1) / r.fps - 1e-9) r.t0 = sim.t - (r.k - 1) / r.fps; next = Math.min(next, r.t0 + r.k / r.fps); });
+    const want = Math.ceil((next - sim.t) / dt - 1e-9), k = Math.max(0, Math.min(left, want));
+    if (k > 0) { advance(k); left -= k; }
+    if (stopped) break;
+    let due = false;
+    REC.forEach(r => { if (r.virtual && sim.t >= r.t0 + r.k / r.fps - 1e-9) due = true; });
+    if (due) {
+      render();
+      REC.forEach((r, id) => { let c = 0; while (r.virtual && sim.t >= r.t0 + r.k / r.fps - 1e-9 && c++ < 4) { if (r.enc.encodeQueueSize > 12) break; recCapture(id); if (c === 1) r.t0 = r.t0; } });
+      let busy = false; REC.forEach(r => { if (r.virtual && r.enc.encodeQueueSize > 12) busy = true; });
+      if (busy) break;
+    } else if (k === 0) break;
+  }
+}
+function toggleRecord(id) { if (REC.has(id)) recStop(id); else recStart(id); }
+function recButtons() {
+  [['ts', 'Time series'], ['phase', 'Phase portrait'], ['dataCv', 'Data'], ['sec', 'Field section']].forEach(([id]) => {
+    const ax = $(id).closest('.card').querySelector('.axes');
+    if (!ax || ax.querySelector('[data-rec]')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.dataset.rec = id; b.textContent = 'Rec'; b.setAttribute('aria-pressed', 'false');
+    b.title = 'Record this graph to its own video, independently of the others';
+    b.addEventListener('click', () => toggleRecord(id)); ax.appendChild(b);
+  });
+}
+recButtons();
 // parameter sweep: reruns the model for each value, measures one series, plots the result
 const sw = { el: $('swModal'), par: $('swPar'), from: $('swFrom'), to: $('swTo'), n: $('swN'), dur: $('swDur'), ser: $('swSer'), stat: $('swStat'), run: $('swRun'), csv: $('swCsv'), close: $('swClose'), msg: $('swMsg'), cv: $('swCv'), res: null, stop: false, busy: false };
 function swOpen() {
@@ -5065,8 +5388,157 @@ sw.csv.addEventListener('click', async () => {
 window.addEventListener('resize', () => { if (!sw.el.hidden) swDraw(); });
 els.tsCsv.addEventListener('click', exportCsv);
 els.tsSweep.addEventListener('click', swOpen);
-els.recBtn.addEventListener('click', toggleRecord);
+els.recBtn.addEventListener('click', () => toggleRecord('scene'));
 els.tsSpec.addEventListener('change', () => { specCache.key = ''; els.tsNote.textContent = ''; dirty = true; });
+
+// ----- colours of everything in the scene (saved with the system) -----
+let colorOv = {};
+const cc = (key, def) => colorOv[key] || def;
+const colModal = $('colModal'), colRows = $('colRows');
+function colHex(c, d) { const m = /^#?([0-9a-f]{6})$/i.exec((c || '').trim()); return m ? '#' + m[1].toLowerCase() : d; }
+function colorList() {
+  const m = model, rows = [], add = (key, label, def) => rows.push({ key, label, def: colHex(def, '#888888') });
+  add('bg', 'Scene background', theme.sunk); add('grid', 'Grid lines', theme.grid);
+  if (m.fld) { add('field+', 'Field, positive', theme.series[0]); add('field-', 'Field, negative', theme.series[1]); add('solid', 'Obstacles', '#787e88'); }
+  m.draws.forEach((d, k) => add('draw:' + (d.label || '#' + (k + 1)), (d.gx ? 'Segment ' : 'Point ') + (d.label || '#' + (k + 1)), theme.series[k % 8]));
+  (m.shapes || []).forEach((s, k) => add('shape:' + s.label, s.kind + ' ' + s.label, theme.series[(m.draws.length + k + 3) % 8]));
+  if (link) add('rods', 'Lines joining the points', theme.muted);
+  (m.curves || []).forEach((c, ci) => add('curve:' + c.label, 'Curve ' + c.label, theme.series[(m.draws.length + ci) % 8]));
+  (m.fields || []).forEach((f, fi) => add('vfield:' + f.name, 'Vector field ' + f.name, theme.series[(5 + fi) % 8]));
+  if (m.fld) {
+    fvVecs.forEach((o, i) => add('arrow:' + o.label, 'Arrows of ' + o.label.slice(1, -1), FV_VEC_COL(i, o.label)));
+    fvVecs.forEach((o, i) => add('points:' + o.label, 'Points at ' + o.label.slice(1, -1), FV_PT_COL(i, o.label)));
+    fvIsos.forEach((o, i) => add('contour:' + o.label, 'Contours of ' + o.label, FV_ISO_COL(i, o.label)));
+  }
+  [...DATA.lists.keys()].forEach((n, i) => add('data:' + n, 'Data list ' + n, theme.series[(i + 1) % 8]));
+  return rows;
+}
+function colBuild() {
+  colRows.textContent = '';
+  colorList().forEach(r => {
+    const row = document.createElement('div'); row.className = 'colrow';
+    const lab = document.createElement('span'); lab.textContent = r.label;
+    const inp = document.createElement('input'); inp.type = 'color'; inp.value = colHex(colorOv[r.key], r.def); inp.setAttribute('aria-label', 'Colour of ' + r.label);
+    const rst = document.createElement('button'); rst.type = 'button'; rst.className = 'btn small'; rst.textContent = 'Reset'; rst.disabled = !colorOv[r.key];
+    inp.addEventListener('input', () => { colorOv[r.key] = inp.value; rst.disabled = false; dirty = true; });
+    rst.addEventListener('click', () => { delete colorOv[r.key]; inp.value = r.def; rst.disabled = true; dirty = true; });
+    row.append(lab, inp, rst); colRows.appendChild(row);
+  });
+}
+$('colBtn').addEventListener('click', () => { if (!model) return; colBuild(); colModal.hidden = false; });
+$('colClose').addEventListener('click', () => { colModal.hidden = true; });
+$('colAll').addEventListener('click', () => { colorOv = {}; colBuild(); dirty = true; });
+// ----- data lists: a card with points, a histogram or a density map -----
+const dEl = { card: $('dataCard'), list: $('dList'), view: $('dView'), comp: $('dComp'), compL: $('dCompL'), comp2: $('dComp2'), bins: $('dBins'), scene: $('dScene'), clear: $('dClear'), csv: $('dCsv'), cv: $('dataCv'), note: $('dNote') };
+let dKey = '';
+function dataBuild() {
+  const names = [...DATA.lists.keys()];
+  dEl.card.hidden = !names.length;
+  const cur = dEl.list.value;
+  dEl.list.innerHTML = '';
+  names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; dEl.list.appendChild(o); });
+  if (names.includes(cur)) dEl.list.value = cur;
+  dataComps();
+}
+function dataComps() {
+  const L = DATA.lists.get(dEl.list.value), d = L ? L.dim : 1, nm = ['x', 'y', 'z', 'w', 'v', 'u'];
+  [dEl.comp, dEl.comp2].forEach((s, si) => {
+    const keep = s.value;
+    s.innerHTML = '';
+    for (let k = 0; k < d; k++) { const o = document.createElement('option'); o.value = k; o.textContent = d === 1 ? 'value' : nm[k]; s.appendChild(o); }
+    s.value = keep !== '' && +keep < d ? keep : String(Math.min(si, d - 1));
+  });
+  const v = dEl.view.value;
+  dEl.comp2.parentNode.hidden = !(v === 'scatter' || v === 'density') || d < 2;
+  dEl.comp.parentNode.querySelector('span').textContent = v === 'hist' ? 'of' : 'x';
+  dirty = true;
+}
+function drawData() {
+  if (dEl.card.hidden) return;
+  const L = DATA.lists.get(dEl.list.value);
+  const { ctx, W, H } = fit(dEl.cv);
+  if (!L) { ctx.fillStyle = theme.surface; ctx.fillRect(0, 0, W, H); return; }
+  const d = L.dim, n = L.n, ka = Math.min(d - 1, +dEl.comp.value || 0), kb = Math.min(d - 1, +dEl.comp2.value || 0), view = dEl.view.value;
+  const col = cc('data:' + L.name, theme.series[([...DATA.lists.keys()].indexOf(L.name) + 1) % 8]);
+  const range = k => {
+    let a = Infinity, b = -Infinity;
+    for (let i = 0; i < n; i++) { const v = L.v[i * d + k]; if (v < a) a = v; if (v > b) b = v; }
+    if (!(a <= b)) { a = 0; b = 1; }
+    if (b - a < 1e-12) { a -= 0.5; b += 0.5; }
+    return [a, b];
+  };
+  const M = { l: 48, r: 14, t: 12, b: 26 }, pw = W - M.l - M.r, ph = H - M.t - M.b;
+  let note = n + ' entr' + (n === 1 ? 'y' : 'ies') + (DATA.runs ? ' after ' + DATA.runs + ' runs' : '');
+  if (view === 'hist' || d < 2 && view === 'scatter') {
+    const [a, b] = range(ka), nb = Math.max(4, Math.min(200, Math.round(+dEl.bins.value) || 40)), cnt = new Array(nb).fill(0);
+    for (let i = 0; i < n; i++) { const q = Math.min(nb - 1, Math.floor((L.v[i * d + ka] - a) / (b - a) * nb)); if (q >= 0) cnt[q]++; }
+    const mx = Math.max(1, ...cnt);
+    plot(dEl.cv, { x0: a, x1: b, y0: 0, y1: mx * 1.08, lines: [], xlabel: d === 1 ? L.name : L.name + '.' + 'xyzwvu'[ka], ylabel: 'count' });
+    ctx.fillStyle = col; ctx.globalAlpha = 0.85;
+    cnt.forEach((c, q) => { if (!c) return; const x0 = M.l + q / nb * pw, y = M.t + ph - c / (mx * 1.08) * ph; ctx.fillRect(x0 + 0.5, y, Math.max(1, pw / nb - 1), M.t + ph - y); });
+    ctx.globalAlpha = 1;
+  } else {
+    const [a, b] = range(ka), [c0, c1] = range(kb), pa = (b - a) * 0.05, pc = (c1 - c0) * 0.05;
+    const X0 = a - pa, X1 = b + pa, Y0 = c0 - pc, Y1 = c1 + pc;
+    plot(dEl.cv, { x0: X0, x1: X1, y0: Y0, y1: Y1, lines: [], xlabel: L.name + '.' + 'xyzwvu'[ka], ylabel: L.name + '.' + 'xyzwvu'[kb] });
+    if (view === 'density') {
+      const nb = Math.max(4, Math.min(120, Math.round(+dEl.bins.value) || 40)), g = new Uint32Array(nb * nb);
+      for (let i = 0; i < n; i++) { const qx = Math.min(nb - 1, Math.floor((L.v[i * d + ka] - X0) / (X1 - X0) * nb)), qy = Math.min(nb - 1, Math.floor((L.v[i * d + kb] - Y0) / (Y1 - Y0) * nb)); if (qx >= 0 && qy >= 0) g[qy * nb + qx]++; }
+      const mx = Math.max(1, ...g);
+      ctx.fillStyle = col;
+      for (let qy = 0; qy < nb; qy++) for (let qx = 0; qx < nb; qx++) { const c = g[qy * nb + qx]; if (!c) continue; ctx.globalAlpha = 0.12 + 0.88 * c / mx; ctx.fillRect(M.l + qx / nb * pw, M.t + ph - (qy + 1) / nb * ph, pw / nb + 0.6, ph / nb + 0.6); }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = col; ctx.globalAlpha = n > 3000 ? 0.45 : 0.8;
+      const r = n > 20000 ? 1.2 : n > 3000 ? 1.8 : 2.6;
+      for (let i = 0; i < n; i++) { const x = M.l + (L.v[i * d + ka] - X0) / (X1 - X0) * pw, y = M.t + ph - (L.v[i * d + kb] - Y0) / (Y1 - Y0) * ph; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  dEl.note.textContent = note;
+}
+function drawDataScene(ctx, sx, sy) {
+  if (!dEl.scene.checked) return;
+  let i = 0;
+  DATA.lists.forEach(L => {
+    i++;
+    if (L.dim < 2 || !L.n) return;
+    ctx.fillStyle = cc('data:' + L.name, theme.series[i % 8]); ctx.globalAlpha = L.n > 3000 ? 0.5 : 0.85;
+    const r = L.n > 20000 ? 1.3 : L.n > 3000 ? 1.8 : 2.6;
+    for (let a = 0; a < L.n; a++) { const x = sx(L.v[a * L.dim]), y = sy(L.v[a * L.dim + 1]); ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    ctx.globalAlpha = 1;
+  });
+}
+[dEl.list, dEl.view].forEach(e => e.addEventListener('change', dataComps));
+[dEl.comp, dEl.comp2, dEl.bins, dEl.scene].forEach(e => e.addEventListener('input', () => { dirty = true; }));
+dEl.clear.addEventListener('click', () => { dataClear(null); dirty = true; });
+dEl.csv.addEventListener('click', async () => {
+  const L = DATA.lists.get(dEl.list.value); if (!L) return;
+  const nm = 'xyzwvu', head = L.dim === 1 ? [L.name] : Array.from({ length: L.dim }, (q, k) => L.name + '_' + nm[k]), rows = [head.join(',')];
+  for (let i = 0; i < L.n; i++) rows.push(Array.from({ length: L.dim }, (q, k) => +L.v[i * L.dim + k].toPrecision(10)).join(','));
+  dEl.note.textContent = (await saveTextFile(baseName() + '-' + L.name + '.csv', rows.join('\n') + '\n', 'text/csv')) + ' (' + L.n + ' rows)';
+});
+// ----- shapes drawn in the scene: circle, disk, square, block, rect -----
+function drawShapes(ctx, sx, sy, S) {
+  const sh = model.shapes, v = sim.shp;
+  if (!sh || !sh.length || !v) return;
+  ctx.lineJoin = 'round';
+  sh.forEach((s, k) => {
+    const a = v[k];
+    if (!a || a.some(q => !Number.isFinite(q))) return;
+    const col = cc('shape:' + s.label, theme.series[(model.draws.length + k + 3) % 8]);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    if (s.kind === 'circle' || s.kind === 'disk') ctx.arc(sx(a[0]), sy(a[1]), Math.abs(a[2]) * S, 0, 6.2832);
+    else {
+      const hw = (s.kind === 'rect' ? a[2] : a[2]) / 2, hh = (s.kind === 'rect' ? a[3] : a[2]) / 2, ang = (s.kind === 'rect' ? a[4] : a[3]) || 0, c = Math.cos(ang), n = Math.sin(ang);
+      [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].forEach(([u, w], i) => { const X = sx(a[0] + u * c - w * n), Y = sy(a[1] + u * n + w * c); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); });
+      ctx.closePath();
+    }
+    if (s.fill) { ctx.globalAlpha = 0.4; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.stroke();
+  });
+}
 
 // ----- drawing tools: shapes and bumps drawn on the scene are written into the Fields text, so they stay editable, saved and exact -----
 const dtEl = { bar: $('drawBar'), mode: $('dtMode'), kind: $('dtKind'), field: $('dtField'), amp: $('dtAmp'), thick: $('dtThick'), undo: $('dtUndo'), imgIn: $('dtImgIn'), msg: $('dtMsg') };
@@ -5282,7 +5754,7 @@ function fvBuildLayers() {
     const t = document.createElement('span'); t.textContent = title; w.appendChild(t);
     list.forEach((o, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.k = kind; b.dataset.i = i; b.innerHTML = '<i></i><span></span>'; b.children[1].textContent = nm(o);
+      b.type = 'button'; b.className = 'chip'; b.dataset.k = kind; b.dataset.i = i; b.dataset.l = o.label; b.innerHTML = '<i></i><span></span>'; b.children[1].textContent = nm(o);
       b.title = kind === 'p' ? 'Draw one dot per grid cell at the position given by ' + nm(o) : kind === 'v' ? 'Draw ' + nm(o) + ' as arrows' : 'Draw contour lines of ' + nm(o);
       b.setAttribute('aria-pressed', String(on.has(o.label)));
       b.addEventListener('click', () => { if (on.has(o.label)) on.delete(o.label); else on.add(o.label); b.setAttribute('aria-pressed', String(on.has(o.label))); dirty = true; });
@@ -5323,7 +5795,7 @@ function drawPoints(ctx, sx, sy) {
     if (!fvPtsOn.has(vv.label)) return;
     vv.group.forEach(k => { if (GPUHOOK.sync) GPUHOOK.sync(k); });
     const A = FRT.arr[vv.group[0]], B = FRT.arr[vv.group[1]], r = N > 20000 ? 1.4 : N > 2500 ? 2 : 3.2;
-    ctx.fillStyle = FV_PT_COL(vi); ctx.globalAlpha = 0.9;
+    ctx.fillStyle = FV_PT_COL(vi, vv.label); ctx.globalAlpha = 0.9;
     for (let c = g.oneD ? g.nx : 0, ce = g.oneD ? 2 * g.nx : N; c < ce; c++) {
       if (sol && sol[c]) continue;
       const X = A[c], Y = B[c];
@@ -5348,7 +5820,7 @@ function drawCurves(ctx, sx, sy) {
     fy = Math.min(g.ny - 1, Math.max(0, fy));
     const j0 = Math.min(g.ny - 2, Math.floor(fy)), v = fy - j0, A = cv.ks.map(k => FRT.arr[k]);
     const at = (a, i) => a[j0 * g.nx + i] * (1 - v) + a[(j0 + 1) * g.nx + i] * v;
-    const col = theme.series[(m.draws.length + ci) % 8], dots = g.nx <= 120;
+    const col = cc('curve:' + cv.label, theme.series[(m.draws.length + ci) % 8]), dots = g.nx <= 120;
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.6; ctx.globalAlpha = 1;
     ctx.beginPath();
     let pen = false, fx0 = NaN, fy0 = NaN;
@@ -5371,10 +5843,10 @@ function drawCurves(ctx, sx, sy) {
     if (fx0 === fx0) { ctx.font = '11px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(cv.label, fx0 + 6, fy0 - 6); }
   });
 }
-const FV_PT_COL = i => theme.series[(i + 5) % 8];
-const FV_VEC_COL = i => (i === 0 ? theme.ink : theme.series[(i + 2) % 8]), FV_ISO_COL = i => theme.series[(i + 4) % 8];
+const FV_PT_COL = (i, lab) => cc('points:' + lab, theme.series[(i + 5) % 8]);
+const FV_VEC_COL = (i, lab) => cc('arrow:' + lab, i === 0 ? theme.ink : theme.series[(i + 2) % 8]), FV_ISO_COL = (i, lab) => cc('contour:' + lab, theme.series[(i + 4) % 8]);
 function fvPaintChips() {
-  els.fvLayers.querySelectorAll('.chip').forEach(b => b.style.setProperty('--c', b.dataset.k === 'v' ? FV_VEC_COL(+b.dataset.i) : b.dataset.k === 'p' ? FV_PT_COL(+b.dataset.i) : FV_ISO_COL(+b.dataset.i)));
+  els.fvLayers.querySelectorAll('.chip').forEach(b => b.style.setProperty('--c', b.dataset.k === 'v' ? FV_VEC_COL(+b.dataset.i, b.dataset.l) : b.dataset.k === 'p' ? FV_PT_COL(+b.dataset.i, b.dataset.l) : FV_ISO_COL(+b.dataset.i, b.dataset.l)));
 }
 function drawArrows(ctx, g, ks, color, S, sx, sy) {
   const ax = FRT.arr[ks[0]], ay = FRT.arr[ks[1]], st = Math.max(1, Math.ceil(24 / (g.dx * S))), pts = [];
@@ -5442,13 +5914,13 @@ function drawFieldLayer(ctx, W, H, S, sx, sy) {
     fvPeak = Math.max(peak, fvPeak * 0.995);
     sc = fixed > 0 ? fixed : (fvPeak > 1e-300 ? fvPeak : 1);
   }
-  const bg = hexRgb(theme.sunk, [233, 238, 244]), cp = hexRgb(theme.series[0], [45, 107, 221]), cn = hexRgb(theme.series[1], [224, 112, 26]);
+  const bg = hexRgb(cc('bg', theme.sunk), [233, 238, 244]), cp = hexRgb(cc('field+', theme.series[0]), [45, 107, 221]), cn = hexRgb(cc('field-', theme.series[1]), [224, 112, 26]), solc = hexRgb(cc('solid', '#787e88'), [120, 126, 136]);
   const ph = opt && opt.phase ? [FRT.arr[opt.ks[0]], FRT.arr[opt.ks[1]]] : null;
   for (let j = 0; j < g.ny; j++) {
     const row = (g.ny - 1 - j) * g.nx;
     for (let i = 0; i < g.nx; i++) {
       const o = (row + i) * 4;
-      if (sol && sol[j * g.nx + i]) { d[o] = 120; d[o + 1] = 126; d[o + 2] = 136; d[o + 3] = 255; continue; }
+      if (sol && sol[j * g.nx + i]) { d[o] = solc[0]; d[o + 1] = solc[1]; d[o + 2] = solc[2]; d[o + 3] = 255; continue; }
       if (!opt) { d[o + 3] = 0; continue; }
       const v = vals[j * g.nx + i], a = Math.min(1, Math.pow(Math.abs(v) / sc, 0.8)), col = ph ? hueRgb(Math.atan2(ph[1][j * g.nx + i], ph[0][j * g.nx + i])) : v >= 0 ? cp : cn;
       d[o] = bg[0] + (col[0] - bg[0]) * a; d[o + 1] = bg[1] + (col[1] - bg[1]) * a; d[o + 2] = bg[2] + (col[2] - bg[2]) * a; d[o + 3] = 255;
@@ -5466,7 +5938,7 @@ function drawFieldLayer(ctx, W, H, S, sx, sy) {
     pk = Math.max(pk, (fvIsoPeak.get(o.label) || 0) * 0.995); fvIsoPeak.set(o.label, pk);
     isoVals.push({ o, v: own });
     if (!(pk > 1e-300)) return;
-    ctx.strokeStyle = FV_ISO_COL(fvIsos.indexOf(o)); ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.strokeStyle = FV_ISO_COL(fvIsos.indexOf(o), o.label); ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
     for (const f of [0.2, 0.4, 0.6, 0.8]) {
       ctx.globalAlpha = 0.55 + 0.4 * f; ctx.setLineDash([]); drawContour(ctx, g, own, f * pk, S, sx, sy);
       if (neg) { ctx.setLineDash([4, 3]); drawContour(ctx, g, own, -f * pk, S, sx, sy); }
@@ -5475,7 +5947,7 @@ function drawFieldLayer(ctx, W, H, S, sx, sy) {
     sceneNotes.push(o.label + ' contours at 20, 40, 60 and 80% of ' + fmtVal(pk) + (neg ? ' (dashed = negative)' : ''));
   });
   vecs.forEach(vv => {
-    const mx = drawArrows(ctx, g, vv.group, FV_VEC_COL(fvVecs.indexOf(vv)), S, sx, sy);
+    const mx = drawArrows(ctx, g, vv.group, FV_VEC_COL(fvVecs.indexOf(vv), vv.label), S, sx, sy);
     sceneNotes.push(vv.label.slice(1, -1) + ' arrows, longest ' + fmtVal(mx));
   });
   return { opt, vals, vecs, isos: isoVals };
@@ -5542,7 +6014,7 @@ els.zout.addEventListener('click', () => { const r = els.scene.getBoundingClient
 function drawScene() {
   if (els.sceneCard.hidden || !sim.view) return;
   const { ctx, W, H } = fit(els.scene);
-  ctx.fillStyle = theme.sunk; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = cc('bg', theme.sunk); ctx.fillRect(0, 0, W, H);
   const v = sim.view;
   let rx = v.x1 - v.x0, ry = v.y1 - v.y0;
   const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
@@ -5571,7 +6043,7 @@ function drawScene() {
   drawShades(ctx, W, H, cam, S);
   const gx = niceTicks(xa, xb, Math.max(3, Math.floor(W / 100)));
   const gy = ticksWithStep(ya, yb, gx.step);
-  ctx.lineWidth = 1; ctx.strokeStyle = theme.grid; ctx.fillStyle = theme.muted; ctx.font = '10.5px ' + MONO;
+  ctx.lineWidth = 1; ctx.strokeStyle = cc('grid', theme.grid); ctx.fillStyle = theme.muted; ctx.font = '10.5px ' + MONO;
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   for (const t of gx.ticks) {
     const x = Math.round(sx(t)) + 0.5;
@@ -5596,7 +6068,7 @@ function drawScene() {
   model.draws.forEach((d, k) => {
     if (cnt < 1 || d.gx) return;
     const DX = sim.dx[k], DY = sim.dy[k], stride = Math.max(1, Math.floor(cnt / 240));
-    ctx.strokeStyle = theme.series[k % 8];
+    ctx.strokeStyle = cc('draw:' + (d.label || '#' + (k + 1)), theme.series[k % 8]);
     let px = sx(DX[start]), py = sy(DY[start]);
     for (let i = start + stride; ; i += stride) {
       const last = i >= n - 1, idx = last ? n - 1 : i;
@@ -5612,10 +6084,12 @@ function drawScene() {
   ctx.globalAlpha = 1;
   drawPoints(ctx, sx, sy);
   drawCurves(ctx, sx, sy);
+  drawShapes(ctx, sx, sy, S);
+  drawDataScene(ctx, sx, sy);
   drawToolPreview(ctx, sx, sy, S);
   const pts = model.draws.map((d, k) => ({ x: sx(sim.dx[k][n - 1]), y: sy(sim.dy[k][n - 1]), label: d.label }));
   if (link) {
-    ctx.strokeStyle = theme.muted; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    ctx.strokeStyle = cc('rods', theme.muted); ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(sx(0), sy(0));
     for (const p of pts) if (Number.isFinite(p.x) && Number.isFinite(p.y)) ctx.lineTo(p.x, p.y);
     ctx.stroke();
@@ -5627,7 +6101,7 @@ function drawScene() {
     if (!d.gx || !s2 || !Number.isFinite(s2[0]) || !Number.isFinite(s2[1])) return;
     const x1 = sx(sim.dx[k][n - 1]), y1 = sy(sim.dy[k][n - 1]);
     if (!Number.isFinite(x1) || !Number.isFinite(y1)) return;
-    ctx.strokeStyle = theme.series[k % 8]; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeStyle = cc('draw:' + (d.label || '#' + (k + 1)), theme.series[k % 8]); ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(sx(s2[0]), sy(s2[1])); ctx.stroke();
     if (d.arrow) {
       const ex = sx(s2[0]), ey = sy(s2[1]), ang = Math.atan2(ey - y1, ex - x1), hl = Math.min(11, Math.hypot(ex - x1, ey - y1) * 0.5);
@@ -5640,7 +6114,7 @@ function drawScene() {
   ctx.font = '11px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   pts.forEach((p, k) => {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || model.draws[k].gx) return;
-    ctx.fillStyle = theme.series[k % 8]; ctx.strokeStyle = theme.surface; ctx.lineWidth = 2.5;
+    ctx.fillStyle = cc('draw:' + (model.draws[k].label || '#' + (k + 1)), theme.series[k % 8]); ctx.strokeStyle = theme.surface; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (p.label) { ctx.fillStyle = theme.muted; ctx.fillText(p.label, p.x + 11, p.y - 8); }
   });
@@ -5666,7 +6140,7 @@ function updateLive() {
 function render() {
   readTheme(false);
   if (!sim || !model) return;
-  drawScene(); drawSeries(); drawPhase(); drawSection(); updateLive();
+  drawScene(); drawSeries(); drawPhase(); drawSection(); drawData(); updateLive();
 }
 
 // ----- controls -----
@@ -5752,6 +6226,8 @@ function loadPreset(p) {
   setViewMode(vmode);
   if (p.camBox && vmode !== 'auto') lockCam = camFromBox(p.camBox);
   layoutApply(p.layout);
+  colorOv = {};
+  if (p.colors) Object.keys(p.colors).forEach(k => { if (/^#[0-9a-f]{6}$/i.test(p.colors[k])) colorOv[k] = p.colors[k]; });
   renderTexNow();
   if (ok) {
     advance(Math.min(MAXSTEPS, Math.round((win > 0 ? win * 0.2 : 5) / dt)));
@@ -5942,7 +6418,7 @@ function drawFields(ctx, W, H, cam, S) {
     }
     if (!(mx > 0)) return;
     const maxLen = Math.min(dx, dy) * 0.9;
-    ctx.strokeStyle = theme.series[(5 + fi) % 8]; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    ctx.strokeStyle = cc('vfield:' + fd.name, theme.series[(5 + fi) % 8]); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
     for (let i = 0; i < pts.length; i += 5) {
       const mag = pts[i + 4];
       if (!(mag > 0)) continue;
@@ -6148,6 +6624,7 @@ function saveJSON() {
       fieldView: model && model.fld ? { show: els.fvSel.value, vectors: fvVecs.filter(v => fvVecOn.has(v.label)).map(v => v.label.slice(1, -1)), contours: fvIsos.filter(o => fvIsoOn.has(o.label)).map(o => o.label), points: fvVecs.filter(v => fvPtsOn.has(v.label)).map(v => v.label.slice(1, -1)), arrows: fvVecs.some(v => fvVecOn.has(v.label)), range: parseFloat(els.fvScale.value) || 0 } : null,
       section: model && model.fld ? secSave() : null,
       layout: layoutSave(),
+      colors: Object.keys(colorOv).length ? Object.assign({}, colorOv) : undefined,
       show: model ? model.seriesNames.filter((n, j) => enabled[j]) : [], phase: [els.px.value, els.py.value], fields: fieldOn,
       typeset: Object.assign({ derivatives: els.notation.value }, texOpts(), { hide: undefined, hidden: [...texHidden] })
     }
@@ -6404,7 +6881,7 @@ function frame(now) {
       acc += wall * speed;
       let n = Math.floor(acc / dt);
       if (n > MAXSTEPS) { n = MAXSTEPS; acc = 0; } else acc -= n * dt;
-      advance(n);
+      if (recVirtualActive()) advanceVirtual(n); else advance(n);
       dirty = true;
     }
     if (dirty) { dirty = false; render(); }
