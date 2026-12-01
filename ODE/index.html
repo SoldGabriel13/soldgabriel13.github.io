@@ -127,6 +127,34 @@ canvas { display: block; width: 100%; height: auto; }
 .field > label, .flabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
 .flabel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 #dtMsg { color: var(--muted); font-size: 12px; flex: 1 1 200px; }
+.mini:has(#recStamp) { flex-direction: row; align-items: center; gap: 6px; }
+#recMode { min-width: 8.5em; }
+.ref { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 12.5px; }
+.ref td { padding: 5px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.ref td:first-child { white-space: normal; width: 34%; }
+.dlg.wide { width: min(1040px, 100%); height: min(86vh, 800px); }
+.hhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hhead h2 { flex: 0 0 auto; }
+.hhead input[type=search] { flex: 1 1 200px; min-width: 0; }
+.hwrap { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
+.hnav { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 6px; border-right: 1px solid var(--line); }
+.hgrp { margin: 10px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.hgrp:first-child { margin-top: 0; }
+.hlink { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.hlink:hover { background: var(--sunk); }
+.hlink[aria-current="true"] { background: var(--sunk); font-weight: 600; box-shadow: inset 3px 0 0 var(--series0, #2d6bdd); }
+.hlink.dim { opacity: .35; }
+.hbody { overflow-y: auto; min-width: 0; padding-right: 4px; }
+.hbody .topic h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+.hbody .topic p:first-of-type { margin-top: 4px; }
+.hbody mark { background: rgba(255, 200, 0, .35); color: inherit; border-radius: 2px; }
+@media (max-width: 700px) {
+  .hwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .hnav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px; }
+  .hgrp { display: none; }
+  .hlink { white-space: nowrap; flex: none; }
+}
+.recsel { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .colrows { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
 .colrow { display: grid; grid-template-columns: 1fr 48px auto; align-items: center; gap: 10px; font-size: 13px; }
 .colrow input[type=color] { width: 48px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
@@ -234,6 +262,7 @@ body.hasmax { overflow: hidden; }
     <div class="topr">
       <button id="edToggle" class="btn small" type="button" aria-pressed="false">Hide editor</button>
       <button id="resetLayout" class="btn small" type="button">Reset layout</button>
+      <button id="helpBtn" class="btn small" type="button">Help</button>
       <button id="ioOpen" class="btn small" type="button">Save / load</button>
       <label class="preset"><span>Example</span>
         <select id="preset"><option value="custom" hidden>Custom model</option></select>
@@ -280,97 +309,7 @@ body.hasmax { overflow: hidden; }
         <textarea id="acts" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="when y < 0 and y' < 0: set y' to -0.8*y'; set y to 0&#10;at 5: set k to 2&#10;action Kick: set x' to 3"></textarea>
         <ul id="actsErr" class="errs" hidden></ul>
       </div>
-      <details class="help">
-        <summary>Syntax and help</summary>
-        <p class="hp">Each box on the left is one part of the system. Edit any of them and the run restarts. Lines starting with <code>#</code> or <code>//</code> are comments, and <code>;</code> can separate several items on one line.</p>
-        <details class="sub"><summary>1. Equations</summary>
-<pre>x' = v
-v' = -k*x - c*v
-E = 0.5*v^2 + 0.5*k*x^2</pre>
-          <p>A line with a prime on the left is a differential equation. <code>x''</code> is the second derivative, and the lower ones (<code>x'</code>) become variables you can plot and set. <code>dx/dt = v</code> and <code>d2x/dt2 = ...</code> mean the same. Any other line with a plain name on the left is a <b>helper</b>: a quantity computed from the state (energy, a distance) that can be plotted, drawn and used in other equations.</p>
-          <p><code>stop: y &lt; 0</code> ends the run when the condition becomes true. Write products with <code>*</code> and powers with <code>^</code>. Comparisons give 1 or 0, and <code>and</code> / <code>or</code> combine them.</p>
-          <p><b>Another variable instead of t.</b> <code>dy/dx = -2*x*y</code> steps along x. <b>Differential form:</b> <code>dN/N = k*dt</code> or <code>dN = k*N*dt</code> work as long as they are linear in the differentials and every unknown gets one equation.</p>
-        </details>
-        <details class="sub"><summary>2. Parameters and initial values</summary>
-<pre>g = 9.81
-L = 1
-m = 2*L        # may use earlier parameters</pre>
-          <p>Every parameter gets a slider that changes the run while it plays. Initial values are written <code>x = 1</code> or <code>x(0) = 1</code>, and for derivatives <code>x' = 0</code> or <code>x'(0) = 0</code>. Anything left out starts at 0. A parameter can also be an initial value of a variable (such as <code>x0</code>) and the run restarts when you move it.</p>
-        </details>
-        <details class="sub"><summary>3. Functions, fields and calculus</summary>
-<pre>f(a, b) = a^2 + sin(b)
-F(x, y) = (-y, x)        # a vector field
-Phi(z) = exp(-z^2)</pre>
-          <p>A function can use its arguments, parameters, state variables and the independent variable. If it returns a pair it is a vector field, drawn as arrows in the scene; read its parts as <code>F_x(px, py)</code> and <code>F_y(px, py)</code>. A function of two numbers can also be shaded (blue positive, orange negative) with the chips above the scene.</p>
-          <p><code>D(expr, v)</code> is a partial derivative of any expression, and <code>integral(expr, u, from, to)</code> a numeric integral (nestable). For example <code>-D(Phi(z), z)*z'</code> is the EMF induced in a loop by a moving magnet.</p>
-          <p>Built in: sin cos tan asin acos atan atan2 sinh cosh tanh exp log sqrt cbrt abs sign floor ceil min max pow hypot mod step ifelse(cond, a, b). Constants: pi, e, tau.</p>
-        </details>
-        <details class="sub"><summary>4. Vectors</summary>
-<pre>r'' = grav - drag*r'
-grav = (0, -9.8)
-r = (-4, 4)
-r' = (2.5, 0)
-E = 0.5*dot(r', r')</pre>
-          <p>Any variable, parameter or helper can be a vector: write it as <code>(a, b)</code> or <code>(a, b, c)</code>. The vector is split into components named <code>r_x, r_y, r_z</code> behind the scenes, so those names appear in plots and sliders. Use <code>r.x</code> or <code>r'.y</code> for one component. Vectors add, subtract and scale (<code>2*v</code>, <code>v/3</code>). To multiply two vectors use <code>dot(a, b)</code> or <code>cross(a, b)</code>.</p>
-          <p>Also: <code>norm(v)</code> (length), <code>unit(v)</code>, <code>perp(v)</code> (2D, turned 90°), <code>rot(v, angle)</code>, <code>proj(a, b)</code>, <code>angle(a, b)</code>. A scalar function such as <code>sin</code> needs single numbers, so use a component.</p>
-        </details>
-        <details class="sub"><summary>4b. Complex numbers</summary>
-<pre>z' = a*z
-a = -0.15 + 2*i
-z = 3
-w = exp(i*t)*sqrt(z)
-I = integral(i*exp(i*s), s, 0, t)</pre>
-          <p><code>i</code> (or <code>j</code>) is the imaginary unit unless your model uses that name for something else. Any variable, parameter, helper or field that gets a complex value becomes complex by itself, split into <code>z_re</code> and <code>z_im</code> behind the scenes (so those names are what you plot, and <code>draw: z</code> puts a point at the number). Use <code>z.re</code> / <code>z.im</code> or <code>re(z)</code>, <code>im(z)</code>, plus <code>conj(z)</code>, <code>arg(z)</code>, <code>abs(z)</code>, <code>complex(a, b)</code> and <code>polar(r, angle)</code>.</p>
-          <p>Arithmetic, powers (<code>z^2</code>, <code>z^0.5</code>, <code>z^w</code>), <code>exp</code>, <code>ln</code>, <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code> all work on complex numbers and use the principal branch (so <code>ln</code> and <code>sqrt</code> jump across the negative real axis). <code>integral</code> and <code>D</code> accept complex expressions, so a contour integral is <code>integral(f(z(s))*z'(s), s, a, b)</code> written out with your path. <code>set z to 1 + i</code> and <code>set z.re to 0</code> work in actions.</p>
-          <p>Fields can be complex too: write <code>complex psi</code> in the grid section. <code>lap</code>, <code>Dx</code>, <code>Dy</code>, <code>Dxx</code>, <code>Dyy</code> and <code>sample</code> act on both parts, so the Schrödinger equation is just <code>psi' = i*(0.5*lap(psi) - V*psi)</code>. The Show menu gets <code>|psi|</code>, <code>arg psi</code> (colour is the phase, brightness the size) and the two parts. Note that explicit stepping keeps the norm only for a small <code>dt</code> (below about <code>dx²/4</code>).</p>
-        </details>
-        <details class="sub"><summary>5. Drawing the scene</summary>
-<pre>bob: L*sin(th), -L*cos(th)       # a point
-ball: r                          # a vector is a point
-rod: x, 0, x, 1                  # a segment
-arrow v: r, r'*0.4               # arrow from r, length v
-view: -5, 5, -1, 6               # fixed window</pre>
-          <p>Two numbers make a point, four make a segment, and an <code>arrow</code> line takes a start and a vector. The box below the drawing list can join the points with rods from the origin (for pendulums). Text before the colon is the label.</p>
-          <p>The scene camera has three modes: <b>Follow</b> keeps the points in view, <b>Locked</b> keeps the view where it is (presets with a <code>view:</code> line start locked), and <b>Free</b> lets you drag to pan, scroll or pinch to zoom, double-click to refit. <b>Refit view</b> fits everything again.</p>
-        </details>
-        <details class="sub"><summary>6. Actions and buttons</summary>
-<pre>when y &lt; 0 and y' &lt; 0: set y' to -0.8*y'; set y to 0
-when T &gt; 22 once: set heater to 0
-at 5: set k to 2
-every 2: set x' to 3
-action Kick: set x' to 3
-set x to 0                       # a bare set is a button</pre>
-          <p><code>when</code> fires when its condition <i>turns</i> true, not while it stays true, and a crossing is caught at the first step after it, so timing is off by up to one step. <code>once</code> limits it to one firing. <code>at T</code> fires at a time and <code>every P</code> repeats. <code>action Name:</code> makes a button you can press at any moment.</p>
-          <p><code>set</code> changes a stored variable or a parameter (parameter changes undo on Reset and move the sliders). Only stored values can be set: use <code>x'</code> in a second-order equation, not in a first-order one. Several <code>set</code>s run together and all use the values from before the action, so <code>set x to y; set y to x</code> swaps them. <code>stop</code> also works as an action. The last few firings are listed under the controls.</p>
-        </details>
-        <details class="sub"><summary>7. Fields on a grid (PDEs, Maxwell)</summary>
-<pre>grid 72 x 72 on -6..6, -6..6
-boundary absorb 10 6
-vector E, B
-J = (0, 0, I0*sin(w*t)*exp(-(x^2+y^2)/s2))
-B' = -curl(E)
-E' = c^2*curl(B) - J
-U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
-          <p>The <code>grid</code> line sets the number of points and the region. <code>scalar u</code> declares scalar fields and <code>vector E, B</code> vector ones (3 components; <code>vector E[2]</code> for 2). Equations with a prime are applied at every grid point and can use <code>x</code>, <code>y</code> (also <code>gx</code>, <code>gy</code> if a variable already has that name), <code>t</code>, parameters and your ordinary variables. <code>u'' = c^2*lap(u)</code> is a wave equation. <code>init E = (0, 0, exp(-(x^2+y^2)))</code> sets the starting field. A plain <code>name = ...</code> is a helper field recomputed each step (sources, energy density, <code>E = -grad(phi)</code>).</p>
-          <p><b>Operators:</b> <code>grad(u)</code>, <code>div(F)</code>, <code>curl(F)</code>, <code>lap(u)</code>, and the partial derivatives <code>Dx Dy Dxx Dyy Dxy</code>. They need a field name inside; to differentiate an expression, make it a helper first. Fields depend on x and y only, so the z component of a vector is just a component that does not vary with z.</p>
-          <p><b>GPU:</b> field equations run as shaders on the graphics card, with the same fixed <code>dt</code> (the GPU box above the scene switches it off). Values are 32-bit there, so results differ from the CPU by about 1e-6. Using <code>fsum</code>, <code>fmax</code>, <code>D</code> or <code>integral</code> inside a field equation falls back to the CPU, and the note beside the box says why.</p>
-          <p><b>Time stepping:</b> equations run in the order written and each sees the latest values, so write <code>B'</code> before <code>E'</code>. Keep <code>dt</code> below the grid spacing divided by the wave speed or the grid blows up (you get a message). <b>Boundaries:</b> <code>reflect</code> (default), <code>wall</code> (fields forced to zero at the edge, loses some energy), <code>periodic</code>, <code>absorb [width in cells] [strength]</code>, or <code>extrapolate</code> (alias <code>free</code>), which continues the field in a straight line past the edge so derivatives there are one-sided: use it for free ends of ropes and rods. <b>Shapes:</b> <code>solid COND : KIND</code> marks every point where COND &gt; 0 (a comparison such as <code>(x-2)^2 + y^2 &lt; 1</code> works) as an obstacle; <code>domain COND : KIND</code> does the opposite, keeping only that region alive. KIND is <code>wall</code> (field = 0), <code>fixed VALUE</code> (a source or a held temperature; VALUE may use x, y, t and parameters), <code>neumann</code> (field copies its free neighbours, a hard reflecting wall with no flux) or <code>absorb STRENGTH</code> (damping, which may grow with x and y). Add <code>for u, v</code> to affect only some fields. Shapes can move, since COND may use t and parameters. Obstacles show in grey. <b>Pins:</b> for a vector, give a list, as in <code>solid x &lt; 0.1 : fixed (x, 0) for r</code>. <b>Lines:</b> <code>grid 100 on 0..9</code> makes a 1D grid (ropes, strings, rods) and <code>sample(F, x)</code> may leave y out. <b>Drawing a field:</b> a line in the Drawn points box such as <code>curve rope: r</code> draws a vector field as a curve through its values (a scalar field is drawn as value against x, a complex field in the complex plane); add a second item, <code>curve rope: r, 0.5</code>, to choose a row of a 2D grid.</p>
-          <p><b>Fields and particles:</b> <code>sample(E, px, py)</code> reads a field at any point (a vector field gives a vector), <code>fsum(U)</code> integrates a field over the grid and <code>fmax(U)</code> is its largest size. Both work in ordinary equations and helpers, for example <code>W = fsum(U)</code> to plot the total energy, or <code>v' = q*(sample(E, r.x, r.y) + cross(v, sample(B, r.x, r.y)))</code> for the Lorentz force. Particles feel the fields but do not push back on them. Choose what to show with the Show list above the scene (a vector offers its magnitude and each component), tick Arrows for direction, and set Range to fix the colour scale. Hover to read a value.</p>
-          <p><b>Seeing several fields:</b> <b>Colour</b> paints one field as a heat map (a vector field's size is listed as <code>|v| (size)</code>, so it is never mistaken for the vector itself). Under it, <b>Arrows</b> draws any number of vector fields as arrows, each in its own colour, and <b>Contours</b> draws level lines of any number of scalar fields, dashed where negative. Hover the scene to read all of them at that point. <b>Points at</b> turns a vector field into particles: one dot per grid cell, placed at the position the vector gives, so a grid of cells becomes a cloud of independent bodies. Colour can be set to <code>none</code> to see only the arrows and contours.</p>
-          <p><b>Derivative notation:</b> write derivatives the way you would on paper. <code>du/dt</code>, <code>d2u/dt2</code> and <code>∂²u/∂t²</code> work on the left of a field equation. In a model with a grid, <code>du/dx</code>, <code>d2u/dx2</code>, <code>∂²u/∂x∂y</code> and <code>d(f)/dy</code> work on the right and mean <code>Dx(u)</code>, <code>Dxx(u)</code>, <code>Dxy(u)</code> and <code>Dy(f)</code>. This is only a way of typing, so it costs nothing while running.</p>
-          <p><b>Many similar lines:</b> <code>const N = 5</code> defines a whole number. <code>for i in 1..N</code> ... <code>end</code> repeats the lines between them with <code>{i}</code> replaced by 1, 2, ... (also <code>{i+1}</code>, <code>{i-1}</code>, and nested loops as <code>for i in 1..N, j in 1..M</code>). One line works too: <code>for i in 1..N: x{i} = {i}</code>. Inside an expression, <code>sum(j in 1..N if j != {i}, expr)</code> and <code>prod(...)</code> add or multiply the terms, which gives forces between all pairs of bodies, or bodies that add a bump to a field. Use them in any box. The lines are written out before the model is built, so the speed is the same as typing them by hand.</p>
-          <p><b>Drawing on a grid:</b> in a model with a grid, the <b>Draw</b> row under the scene adds circles, boxes and pencil strokes as obstacles (wall, no flux, absorbing or fixed), adds a bump to a field, or turns a picture into obstacles (dark parts). Each one is written as a line in the grid box, so you can edit it, and <b>Undo</b> takes the last change back. Boundaries can change in time: use <code>t</code> in the condition, as in <code>solid x &lt; -4 + sin(t) : wall</code>.</p>
-          <p><b>Analysis and export:</b> <b>Spectrum</b> (time series card) shows the frequency content of the plotted series. <b>CSV</b> saves every recorded series. <b>Sweep…</b> reruns the system for a range of one parameter and plots a measure of one series (final value, maximum, average, rms, peak to peak or main frequency). <b>Record</b> (scene card) saves a video of the scene. None of these run unless you use them.</p>
-        </details>
-        <details class="sub"><summary>8. Plots, field sections and layout</summary>
-          <p><b>Data and random numbers:</b> in the Actions box, <code>list hits[2] max 5000</code> makes a list of (x, y) pairs (<code>seed 7</code> fixes the random numbers). <code>push hits x, y</code> adds an entry, <code>clear hits</code> empties it and <code>restart</code> starts the run over without losing the lists. <code>pick(rho)</code> draws a random position of a grid field with probability proportional to it, so <code>at 2.6: push hits pick(screen); restart</code> sends one electron per run and builds up the pattern. In equations you can use <code>rand()</code>, <code>randn()</code>, <code>randint(n)</code>, <code>runs</code> (the number of restarts) and <code>len, mean, std, lmin, lmax, lget</code> on a list. The Data card shows a list as points, a histogram or a density map and saves it as CSV.</p>
-          <p><b>Shapes and colours:</b> in the Draw box, <code>circle c: x, y, r</code> and <code>disk</code> (filled), <code>square s: x, y, side[, angle]</code> and <code>block</code> (filled), <code>rect r: x, y, w, h[, angle]</code>, all with values that may depend on the variables. <b>Colours</b> in the scene bar sets the colour of every element and is saved with the system.</p>
-          <p><b>Recording:</b> <b>Record</b> in the run bar chooses <i>real time</i> (what you see, as it happens) or <i>virtual time</i> (one frame every 1/fps of t, so the video clock is t; slow models record smoothly, and the t label can be burned in). The scene and each graph have their own button and record independently.</p>
-          <p><b>Time series:</b> click a chip to show or hide a curve. <b>Window</b> is how many time units stay on screen (0 shows everything), <b>Trail</b> how long the points leave a tail, <b>Speed</b> the playback rate, and <b>Step dt</b> the integration step. <b>Phase:</b> pick any two quantities for the axes.</p>
-          <p><b>Field section:</b> cuts a field along a line and plots it as a curve, like F(x, 0). Pick the field, then <b>x at y =</b> (a horizontal cut), <b>y at x =</b> (a vertical cut) or <b>along a line</b> between two points, and drag the slider to move the cut while it runs. A vector field gives each component and its magnitude, a complex field gives Re, Im, |ψ| and the phase. Click a chip to hide a curve, hover the plot to read values, and <b>Pin</b> keeps the current curve as a faint reference so you can watch how it changes. Grey bands are obstacles.</p>
-          <p><b>Typeset:</b> shows your equations in LaTeX. Choose dots or d/dt for time derivatives; <b>Vectors</b> picks bold symbols with ∇ (∇u, ∇·F, ∇×F, ∇²u) or the expanded components; <b>Norm</b> shows abs(v) and norm(v) as ‖v‖ or |v|; <b>Partials</b> chooses ∂u/∂x or ∂ₓu; <b>Laplacian</b> chooses ∇², Δ or the explicit sum. The LaTeX button gives source you can copy. Every panel can be hidden, made fullscreen (Esc exits), popped out into a small floating window that stays on top of other windows (only shown in Chromium browsers such as Chrome and Edge; closing it puts the panel back) or resized with its corner grip (double-click the grip to reset). <b>Save / load</b> writes the whole system, the view and your settings as text you can copy and paste back later.</p>
-        </details>
-      </details>
+      <button id="helpBtn2" class="btn small" type="button">Syntax and help</button>
     </aside>
 
     <section class="stage" aria-label="Simulation">
@@ -389,6 +328,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
         <label class="mini"><span>Trail</span><input id="trail" type="number" step="any" min="0" value="2"></label>
         <label class="mini" title="Real time records what you see as it happens. Virtual time takes one frame every 1/fps of t, so the video clock is t."><span>Record</span><select id="recMode"><option value="real">real time</option><option value="virtual">virtual time</option></select></label>
         <label class="mini"><span>Video fps</span><input id="recFps" type="number" min="1" max="60" step="1" value="30"></label>
+        <label class="mini" title="Virtual time only: how fast the video runs compared with t. 2 means one second of video covers 2 units of t (twice as fast), 0.5 covers half a unit (slow motion)."><span>Video speed</span><input id="recScale" type="number" min="0.001" step="any" value="1"></label>
         <label class="mini" title="Burn the value of t into virtual-time videos"><span>t label</span><input id="recStamp" type="checkbox" checked></label>
         <div class="readout"><span id="indLabel">t</span><b id="tval">0.000</b></div>
       </div>
@@ -485,10 +425,11 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           <div class="cap"><h2>Data</h2>
             <div class="axes">
               <label>List <select id="dList"></select></label>
-              <label>View <select id="dView"><option value="scatter">points</option><option value="hist">histogram</option><option value="density">density map</option></select></label>
+              <label>View <select id="dView"><option value="scatter">points</option><option value="hist">histogram</option><option value="kde">smooth density (one value)</option><option value="density">density map (two values)</option></select></label>
               <label><span>x</span> <select id="dComp"></select></label>
               <label>y <select id="dComp2"></select></label>
               <label>Bins <input id="dBins" type="number" min="4" max="200" value="40" style="width:60px"></label>
+              <label id="dSmoothL" title="Width of the smoothing, as a multiple of the automatic choice (Silverman's rule)">Smooth <input id="dSmooth" type="number" min="0.1" max="10" step="0.1" value="1" style="width:60px"></label>
               <label title="Also draw the points of two-value lists in the scene"><input type="checkbox" id="dScene" checked> In scene</label>
               <button id="dClear" class="btn small" type="button" title="Empty every list and count the runs from zero">Clear</button>
               <button id="dCsv" class="btn small" type="button" title="Save this list as a CSV file">CSV</button>
@@ -513,6 +454,250 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
         </section>
       </div>
     </section>
+  </div>
+</div>
+
+<div id="helpModal" class="modal" hidden>
+  <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="hhead"><h2 id="helpTitle">Syntax and help</h2>
+      <input id="helpSearch" type="search" placeholder="Search the help" aria-label="Search the help" autocomplete="off">
+      <button id="helpClose" class="btn small primary" type="button">Close</button></div>
+    <div class="hwrap">
+      <nav id="helpNav" class="hnav" aria-label="Help topics">
+<div class="hgrp">Basics</div>
+<button type="button" class="hlink" data-t="overview">Overview</button>
+<button type="button" class="hlink" data-t="equations">Equations</button>
+<button type="button" class="hlink" data-t="params">Parameters and initial values</button>
+<button type="button" class="hlink" data-t="functions">Functions and built-in names</button>
+<div class="hgrp">Vectors, matrices, complex</div>
+<button type="button" class="hlink" data-t="vectors">Vectors</button>
+<button type="button" class="hlink" data-t="matrices">Matrices</button>
+<button type="button" class="hlink" data-t="complex">Complex numbers</button>
+<div class="hgrp">The scene</div>
+<button type="button" class="hlink" data-t="scene">Drawing the scene</button>
+<button type="button" class="hlink" data-t="actions">Actions and buttons</button>
+<div class="hgrp">Fields on a grid</div>
+<button type="button" class="hlink" data-t="grid">Grid, fields and time stepping</button>
+<button type="button" class="hlink" data-t="operators">Operators and derivative notation</button>
+<button type="button" class="hlink" data-t="macros">Many similar lines (const, for, sum)</button>
+<button type="button" class="hlink" data-t="particles">Fields and particles, seeing fields</button>
+<button type="button" class="hlink" data-t="gridDraw">Drawing on a grid</button>
+<div class="hgrp">Data, plots and output</div>
+<button type="button" class="hlink" data-t="data">Data and random numbers</button>
+<button type="button" class="hlink" data-t="plots">Plots, sections and typeset</button>
+<button type="button" class="hlink" data-t="export">Analysis, recording and export</button>
+<div class="hgrp">Reference</div>
+<button type="button" class="hlink" data-t="cheat">Cheat sheet (every command)</button>
+      </nav>
+      <div id="helpBody" class="help hbody">
+<section class="topic" id="h-overview" data-title="Overview" hidden>
+<h3>Overview</h3>
+        <p>Each box on the left is one part of the system. Edit any of them and the run restarts. Lines starting with <code>#</code> or <code>//</code> are comments, and <code>;</code> can separate several items on one line.</p>
+          <p>Pick a topic on the left. Every example can be pasted into the box named in its heading. The last topic, <b>Cheat sheet</b>, lists every command and operator in one place.</p>
+</section>
+<section class="topic" id="h-equations" data-title="Equations" hidden>
+<h3>Equations</h3>
+<pre>x' = v
+v' = -k*x - c*v
+E = 0.5*v^2 + 0.5*k*x^2</pre>
+          <p>A line with a prime on the left is a differential equation. <code>x''</code> is the second derivative, and the lower ones (<code>x'</code>) become variables you can plot and set. <code>dx/dt = v</code> and <code>d2x/dt2 = ...</code> mean the same. Any other line with a plain name on the left is a <b>helper</b>: a quantity computed from the state (energy, a distance) that can be plotted, drawn and used in other equations.</p>
+          <p><code>stop: y &lt; 0</code> ends the run when the condition becomes true. Write products with <code>*</code> and powers with <code>^</code>. Comparisons give 1 or 0, and <code>and</code> / <code>or</code> combine them.</p>
+          <p><b>Another variable instead of t.</b> <code>dy/dx = -2*x*y</code> steps along x. <b>Differential form:</b> <code>dN/N = k*dt</code> or <code>dN = k*N*dt</code> work as long as they are linear in the differentials and every unknown gets one equation.</p>
+</section>
+<section class="topic" id="h-params" data-title="Parameters and initial values" hidden>
+<h3>Parameters and initial values</h3>
+<pre>g = 9.81
+L = 1
+m = 2*L        # may use earlier parameters</pre>
+          <p>Every parameter gets a slider that changes the run while it plays. Initial values are written <code>x = 1</code> or <code>x(0) = 1</code>, and for derivatives <code>x' = 0</code> or <code>x'(0) = 0</code>. Anything left out starts at 0. A parameter can also be an initial value of a variable (such as <code>x0</code>) and the run restarts when you move it.</p>
+</section>
+<section class="topic" id="h-functions" data-title="Functions and built-in names" hidden>
+<h3>Functions and built-in names</h3>
+<pre>f(a, b) = a^2 + sin(b)
+F(x, y) = (-y, x)        # a vector field
+Phi(z) = exp(-z^2)</pre>
+          <p>A function can use its arguments, parameters, state variables and the independent variable. If it returns a pair it is a vector field, drawn as arrows in the scene; read its parts as <code>F_x(px, py)</code> and <code>F_y(px, py)</code>. A function of two numbers can also be shaded (blue positive, orange negative) with the chips above the scene.</p>
+          <p><code>D(expr, v)</code> is a partial derivative of any expression, and <code>integral(expr, u, from, to)</code> a numeric integral (nestable). For example <code>-D(Phi(z), z)*z'</code> is the EMF induced in a loop by a moving magnet.</p>
+          <p>Built in: sin cos tan asin acos atan atan2 sinh cosh tanh exp log sqrt cbrt abs sign floor ceil min max pow hypot mod step ifelse(cond, a, b). Constants: pi, e, tau.</p>
+</section>
+<section class="topic" id="h-vectors" data-title="Vectors" hidden>
+<h3>Vectors</h3>
+<pre>r'' = grav - drag*r'
+grav = (0, -9.8)
+r = (-4, 4)
+r' = (2.5, 0)
+E = 0.5*dot(r', r')</pre>
+          <p>Any variable, parameter or helper can be a vector: write it as <code>(a, b)</code> or <code>(a, b, c)</code>. The vector is split into components named <code>r_x, r_y, r_z</code> behind the scenes, so those names appear in plots and sliders. Use <code>r.x</code> or <code>r'.y</code> for one component. Vectors add, subtract and scale (<code>2*v</code>, <code>v/3</code>). To multiply two vectors use <code>dot(a, b)</code> or <code>cross(a, b)</code>.</p>
+          <p>Also: <code>norm(v)</code> (length), <code>unit(v)</code>, <code>perp(v)</code> (2D, turned 90°), <code>rot(v, angle)</code>, <code>proj(a, b)</code>, <code>angle(a, b)</code>. A scalar function such as <code>sin</code> needs single numbers, so use a component.</p>
+</section>
+<section class="topic" id="h-matrices" data-title="Matrices" hidden>
+<h3>Matrices</h3>
+<pre>K = [[3, -1], [-1, 3]]          # a 2x2 matrix (rows in brackets); [[1,2,3],[4,5,6]] is 2x3
+u'' = -K*u - c*u'                # matrix times vector
+A' = [[0, 1], [-1, 0]]*A         # a matrix can be a state variable
+S = sym(grad(v))                 # strain-rate matrix from a vector field
+a = det(K) + trace(K)            # numbers from matrices</pre>
+          <p>A matrix is written <code>[[a, b], [c, d]]</code> (2 or 3 rows of 2 or 3 numbers, each of which may be an expression), or <code>mat((a, b), (c, d))</code>. It works anywhere a vector does: as a parameter (with sliders), a variable with <code>A' = ...</code>, a helper, an initial value, a field (<code>matrix S[2]</code> or <code>matrix S[3]</code> in the grid box). Behind the scenes it is split into <code>A_xx, A_xy, A_yx, A_yy</code>, so plots, sliders and the GPU work as usual. Use <code>A.xy</code> for one entry, <code>A.x</code> for the first row, and <code>set A.xy to 2</code> in actions.</p>
+          <p><b>Algebra:</b> <code>A + B</code>, <code>A - B</code>, <code>k*A</code>, <code>A/k</code>, <code>A*B</code> (matrix product), <code>A*v</code> (matrix times vector), <code>A^2</code> (whole powers, <code>A^-1</code> is the inverse), <code>transpose(A)</code>, <code>inv(A)</code>, <code>det(A)</code>, <code>trace(A)</code>, <code>eye(2)</code>, <code>diag(a, b)</code>, <code>outer(a, b)</code> (a bᵀ), <code>sym(A)</code>, <code>skew(A)</code>, <code>dev(A)</code> (trace-free part), <code>ddot(A, B)</code> (A:B), <code>row(A, 1)</code>, <code>col(A, 2)</code>, and <code>norm(A)</code> (Frobenius). <code>inv</code> and <code>det</code> work for 2x2 and 3x3. A vector times a matrix is an error; write <code>transpose(A)*v</code>.</p>
+          <p><b>Calculus on a grid:</b> <code>grad(v)</code> of a vector field is its Jacobian matrix (the entry in row i, column j is ∂vᵢ/∂xⱼ), <code>hess(u)</code> is the Hessian of a scalar field, <code>div(T)</code> of a matrix field is the vector whose row i is the divergence of row i of T (so <code>u'' = div(sigma)/rho</code> is the momentum equation of a solid), and <code>lap</code>, <code>Dx</code>, <code>Dy</code>, <code>Dxx</code>, <code>Dyy</code>, <code>Dxy</code> and <code>sample</code> act on every entry. Their arguments may be expressions too (a helper field is created automatically), though naming a result you use often, as in <code>eps = sym(grad(u))</code>, is clearer and faster. Because fields depend on x and y only, the z derivatives are zero.</p>
+</section>
+<section class="topic" id="h-complex" data-title="Complex numbers" hidden>
+<h3>Complex numbers</h3>
+<pre>z' = a*z
+a = -0.15 + 2*i
+z = 3
+w = exp(i*t)*sqrt(z)
+I = integral(i*exp(i*s), s, 0, t)</pre>
+          <p><code>i</code> (or <code>j</code>) is the imaginary unit unless your model uses that name for something else. Any variable, parameter, helper or field that gets a complex value becomes complex by itself, split into <code>z_re</code> and <code>z_im</code> behind the scenes (so those names are what you plot, and <code>draw: z</code> puts a point at the number). Use <code>z.re</code> / <code>z.im</code> or <code>re(z)</code>, <code>im(z)</code>, plus <code>conj(z)</code>, <code>arg(z)</code>, <code>abs(z)</code>, <code>complex(a, b)</code> and <code>polar(r, angle)</code>.</p>
+          <p>Arithmetic, powers (<code>z^2</code>, <code>z^0.5</code>, <code>z^w</code>), <code>exp</code>, <code>ln</code>, <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code> all work on complex numbers and use the principal branch (so <code>ln</code> and <code>sqrt</code> jump across the negative real axis). <code>integral</code> and <code>D</code> accept complex expressions, so a contour integral is <code>integral(f(z(s))*z'(s), s, a, b)</code> written out with your path. <code>set z to 1 + i</code> and <code>set z.re to 0</code> work in actions.</p>
+          <p>Fields can be complex too: write <code>complex psi</code> in the grid section. <code>lap</code>, <code>Dx</code>, <code>Dy</code>, <code>Dxx</code>, <code>Dyy</code> and <code>sample</code> act on both parts, so the Schrödinger equation is just <code>psi' = i*(0.5*lap(psi) - V*psi)</code>. The Show menu gets <code>|psi|</code>, <code>arg psi</code> (colour is the phase, brightness the size) and the two parts. Note that explicit stepping keeps the norm only for a small <code>dt</code> (below about <code>dx²/4</code>).</p>
+</section>
+<section class="topic" id="h-scene" data-title="Drawing the scene" hidden>
+<h3>Drawing the scene</h3>
+<pre>bob: L*sin(th), -L*cos(th)       # a point
+ball: r                          # a vector is a point
+rod: x, 0, x, 1                  # a segment
+arrow v: r, r'*0.4               # arrow from r, length v
+view: -5, 5, -1, 6               # fixed window</pre>
+          <p>Two numbers make a point, four make a segment, and an <code>arrow</code> line takes a start and a vector. The box below the drawing list can join the points with rods from the origin (for pendulums). Text before the colon is the label.</p>
+          <p>The scene camera has three modes: <b>Follow</b> keeps the points in view, <b>Locked</b> keeps the view where it is (presets with a <code>view:</code> line start locked), and <b>Free</b> lets you drag to pan, scroll or pinch to zoom, double-click to refit. <b>Refit view</b> fits everything again.</p>
+          <p><b>Shapes and colours:</b> in the Draw box, <code>circle c: x, y, r</code> and <code>disk</code> (filled), <code>square s: x, y, side[, angle]</code> and <code>block</code> (filled), <code>rect r: x, y, w, h[, angle]</code>, all with values that may depend on the variables. <b>Colours</b> in the scene bar sets the colour of every element and is saved with the system.</p>
+</section>
+<section class="topic" id="h-actions" data-title="Actions and buttons" hidden>
+<h3>Actions and buttons</h3>
+<pre>when y &lt; 0 and y' &lt; 0: set y' to -0.8*y'; set y to 0
+when T &gt; 22 once: set heater to 0
+at 5: set k to 2
+every 2: set x' to 3
+action Kick: set x' to 3
+set x to 0                       # a bare set is a button</pre>
+          <p><code>when</code> fires when its condition <i>turns</i> true, not while it stays true, and a crossing is caught at the first step after it, so timing is off by up to one step. <code>once</code> limits it to one firing. <code>at T</code> fires at a time and <code>every P</code> repeats. <code>action Name:</code> makes a button you can press at any moment.</p>
+          <p><code>set</code> changes a stored variable or a parameter (parameter changes undo on Reset and move the sliders). Only stored values can be set: use <code>x'</code> in a second-order equation, not in a first-order one. Several <code>set</code>s run together and all use the values from before the action, so <code>set x to y; set y to x</code> swaps them. <code>stop</code> also works as an action. The last few firings are listed under the controls.</p>
+</section>
+<section class="topic" id="h-grid" data-title="Grid, fields and time stepping" hidden>
+<h3>Grid, fields and time stepping</h3>
+<pre>grid 72 x 72 on -6..6, -6..6
+boundary absorb 10 6
+vector E, B
+J = (0, 0, I0*sin(w*t)*exp(-(x^2+y^2)/s2))
+B' = -curl(E)
+E' = c^2*curl(B) - J
+U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
+          <p>The <code>grid</code> line sets the number of points and the region. <code>scalar u</code> declares scalar fields and <code>vector E, B</code> vector ones (3 components; <code>vector E[2]</code> for 2). Equations with a prime are applied at every grid point and can use <code>x</code>, <code>y</code> (also <code>gx</code>, <code>gy</code> if a variable already has that name), <code>t</code>, parameters and your ordinary variables. <code>u'' = c^2*lap(u)</code> is a wave equation. <code>init E = (0, 0, exp(-(x^2+y^2)))</code> sets the starting field. A plain <code>name = ...</code> is a helper field recomputed each step (sources, energy density, <code>E = -grad(phi)</code>).</p>
+          <p><b>Time stepping:</b> equations run in the order written and each sees the latest values, so write <code>B'</code> before <code>E'</code>. Keep <code>dt</code> below the grid spacing divided by the wave speed or the grid blows up (you get a message). <b>Boundaries:</b> <code>reflect</code> (default), <code>wall</code> (fields forced to zero at the edge, loses some energy), <code>periodic</code>, <code>absorb [width in cells] [strength]</code>, or <code>extrapolate</code> (alias <code>free</code>), which continues the field in a straight line past the edge so derivatives there are one-sided: use it for free ends of ropes and rods. <b>Shapes:</b> <code>solid COND : KIND</code> marks every point where COND &gt; 0 (a comparison such as <code>(x-2)^2 + y^2 &lt; 1</code> works) as an obstacle; <code>domain COND : KIND</code> does the opposite, keeping only that region alive. KIND is <code>wall</code> (field = 0), <code>fixed VALUE</code> (a source or a held temperature; VALUE may use x, y, t and parameters), <code>neumann</code> (field copies its free neighbours, a hard reflecting wall with no flux) or <code>absorb STRENGTH</code> (damping, which may grow with x and y). Add <code>for u, v</code> to affect only some fields. Shapes can move, since COND may use t and parameters. Obstacles show in grey. <b>Pins:</b> for a vector, give a list, as in <code>solid x &lt; 0.1 : fixed (x, 0) for r</code>. <b>Lines:</b> <code>grid 100 on 0..9</code> makes a 1D grid (ropes, strings, rods) and <code>sample(F, x)</code> may leave y out. <b>Drawing a field:</b> a line in the Drawn points box such as <code>curve rope: r</code> draws a vector field as a curve through its values (a scalar field is drawn as value against x, a complex field in the complex plane); add a second item, <code>curve rope: r, 0.5</code>, to choose a row of a 2D grid.</p>
+          <p><b>GPU:</b> field equations run as shaders on the graphics card, with the same fixed <code>dt</code> (the GPU box above the scene switches it off). Values are 32-bit there, so results differ from the CPU by about 1e-6. Using <code>fsum</code>, <code>fmax</code>, <code>D</code> or <code>integral</code> inside a field equation falls back to the CPU, and the note beside the box says why.</p>
+</section>
+<section class="topic" id="h-operators" data-title="Operators and derivative notation" hidden>
+<h3>Operators and derivative notation</h3>
+          <p><b>Operators:</b> <code>grad(u)</code>, <code>div(F)</code>, <code>curl(F)</code>, <code>lap(u)</code>, and the partial derivatives <code>Dx Dy Dxx Dyy Dxy</code>. They accept any expression, not just a field name: <code>Dx(u*v)</code>, <code>lap(u^2)</code>, <code>div(rho*v)</code> and <code>grad(sin(x)*u)</code> work, and nested ones such as <code>div(grad(u))</code> or <code>curl(grad(u))</code> too. The sandbox creates a hidden helper field (<code>_d1</code>, <code>_d2</code>, … in the lists) only when it has to: derivatives are linear, so sums are split, constants (parameters and numbers) are pulled out, <code>Dx(Dx(f))</code> becomes <code>Dxx(f)</code>, <code>Dx(c*f)</code> becomes <code>c*Dx(f)</code>, and an expression that equals an existing helper or field reuses it. What is left, such as <code>rho*u_x</code> inside <code>Dx</code>, becomes one helper shared by every place that needs it. Fields depend on x and y only, so the z component of a vector is just a component that does not vary with z.</p>
+          <p><b>Advection:</b> <code>adv(v, u)</code> is the advective derivative (v·∇)u = v<sub>x</sub> ∂u/∂x + v<sub>y</sub> ∂u/∂y. It works for a scalar, vector, matrix or complex field u (entry by entry), and v and u may be expressions, so a transport equation is <code>u' = -adv(v, u)</code> and the fluid momentum equation is <code>w' = -adv(w, w) + nu*lap(w)</code>.</p>
+          <p><b>Derivative notation:</b> write derivatives the way you would on paper. <code>du/dt</code>, <code>d2u/dt2</code> and <code>∂²u/∂t²</code> work on the left of a field equation. In a model with a grid, <code>du/dx</code>, <code>d2u/dx2</code>, <code>∂²u/∂x∂y</code> and <code>d(f)/dy</code> work on the right and mean <code>Dx(u)</code>, <code>Dxx(u)</code>, <code>Dxy(u)</code> and <code>Dy(f)</code>. This is only a way of typing, so it costs nothing while running.</p>
+</section>
+<section class="topic" id="h-macros" data-title="Many similar lines (const, for, sum)" hidden>
+<h3>Many similar lines (const, for, sum)</h3>
+          <p><b>Many similar lines:</b> <code>const N = 5</code> defines a whole number. <code>for i in 1..N</code> ... <code>end</code> repeats the lines between them with <code>{i}</code> replaced by 1, 2, ... (also <code>{i+1}</code>, <code>{i-1}</code>, and nested loops as <code>for i in 1..N, j in 1..M</code>). One line works too: <code>for i in 1..N: x{i} = {i}</code>. Inside an expression, <code>sum(j in 1..N if j != {i}, expr)</code> and <code>prod(...)</code> add or multiply the terms, which gives forces between all pairs of bodies, or bodies that add a bump to a field. Use them in any box. The lines are written out before the model is built, so the speed is the same as typing them by hand.</p>
+</section>
+<section class="topic" id="h-particles" data-title="Fields and particles, seeing fields" hidden>
+<h3>Fields and particles, seeing fields</h3>
+          <p><b>Fields and particles:</b> <code>sample(E, px, py)</code> reads a field at any point (a vector field gives a vector), <code>fsum(U)</code> integrates a field over the grid and <code>fmax(U)</code> is its largest size. Both work in ordinary equations and helpers, for example <code>W = fsum(U)</code> to plot the total energy, or <code>v' = q*(sample(E, r.x, r.y) + cross(v, sample(B, r.x, r.y)))</code> for the Lorentz force. Particles feel the fields but do not push back on them. Choose what to show with the Show list above the scene (a vector offers its magnitude and each component), tick Arrows for direction, and set Range to fix the colour scale. Hover to read a value.</p>
+          <p><b>Seeing several fields:</b> <b>Colour</b> paints one field as a heat map (a vector field's size is listed as <code>|v| (size)</code>, so it is never mistaken for the vector itself). Under it, <b>Arrows</b> draws any number of vector fields as arrows, each in its own colour, and <b>Contours</b> draws level lines of any number of scalar fields, dashed where negative. Hover the scene to read all of them at that point. <b>Points at</b> turns a vector field into particles: one dot per grid cell, placed at the position the vector gives, so a grid of cells becomes a cloud of independent bodies. Colour can be set to <code>none</code> to see only the arrows and contours.</p>
+</section>
+<section class="topic" id="h-gridDraw" data-title="Drawing on a grid" hidden>
+<h3>Drawing on a grid</h3>
+          <p><b>Drawing on a grid:</b> in a model with a grid, the <b>Draw</b> row under the scene adds circles, boxes and pencil strokes as obstacles (wall, no flux, absorbing or fixed), adds a bump to a field, or turns a picture into obstacles (dark parts). Each one is written as a line in the grid box, so you can edit it, and <b>Undo</b> takes the last change back. Boundaries can change in time: use <code>t</code> in the condition, as in <code>solid x &lt; -4 + sin(t) : wall</code>.</p>
+</section>
+<section class="topic" id="h-data" data-title="Data and random numbers" hidden>
+<h3>Data and random numbers</h3>
+          <p><b>Data and random numbers:</b> in the Actions box, <code>list hits[2] max 5000</code> makes a list of (x, y) pairs (<code>seed 7</code> fixes the random numbers). <code>push hits x, y</code> adds an entry, <code>clear hits</code> empties it and <code>restart</code> starts the run over without losing the lists. <code>pick(rho)</code> draws a random position of a grid field with probability proportional to it, so <code>at 2.6: push hits pick(screen); restart</code> sends one electron per run and builds up the pattern. In equations you can use <code>rand()</code>, <code>randn()</code>, <code>randint(n)</code>, <code>runs</code> (the number of restarts) and <code>len, mean, std, lmin, lmax, lget</code> on a list. The Data card shows a list as points, a histogram, a smooth density curve of one value (a kernel estimate, with a Smooth multiplier; the area under it is 1) or a density map of two values, and saves it as CSV.</p>
+</section>
+<section class="topic" id="h-plots" data-title="Plots, sections and typeset" hidden>
+<h3>Plots, sections and typeset</h3>
+          <p><b>Time series:</b> click a chip to show or hide a curve. <b>Window</b> is how many time units stay on screen (0 shows everything), <b>Trail</b> how long the points leave a tail, <b>Speed</b> the playback rate, and <b>Step dt</b> the integration step. <b>Phase:</b> pick any two quantities for the axes.</p>
+          <p><b>Field section:</b> cuts a field along a line and plots it as a curve, like F(x, 0). Pick the field, then <b>x at y =</b> (a horizontal cut), <b>y at x =</b> (a vertical cut) or <b>along a line</b> between two points, and drag the slider to move the cut while it runs. A vector field gives each component and its magnitude, a complex field gives Re, Im, |ψ| and the phase. Click a chip to hide a curve, hover the plot to read values, and <b>Pin</b> keeps the current curve as a faint reference so you can watch how it changes. Grey bands are obstacles.</p>
+          <p><b>Typeset:</b> shows your equations in LaTeX. Choose dots or d/dt for time derivatives; <b>Vectors</b> picks bold symbols with ∇ (∇u, ∇·F, ∇×F, ∇²u) or the expanded components; <b>Norm</b> shows abs(v) and norm(v) as ‖v‖ or |v|; <b>Partials</b> chooses ∂u/∂x or ∂ₓu; <b>Laplacian</b> chooses ∇², Δ or the explicit sum. The LaTeX button gives source you can copy. Every panel can be hidden, made fullscreen (Esc exits), popped out into a small floating window that stays on top of other windows (only shown in Chromium browsers such as Chrome and Edge; closing it puts the panel back) or resized with its corner grip (double-click the grip to reset). <b>Save / load</b> writes the whole system, the view and your settings as text you can copy and paste back later.</p>
+</section>
+<section class="topic" id="h-export" data-title="Analysis, recording and export" hidden>
+<h3>Analysis, recording and export</h3>
+          <p><b>Analysis and export:</b> <b>Spectrum</b> (time series card) shows the frequency content of the plotted series. <b>CSV</b> saves every recorded series. <b>Sweep…</b> reruns the system for a range of one parameter and plots a measure of one series (final value, maximum, average, rms, peak to peak or main frequency). <b>Record</b> (scene card) saves a video of the scene. None of these run unless you use them.</p>
+          <p><b>Recording:</b> <b>Record</b> in the run bar chooses <i>real time</i> (what you see, as it happens) or <i>virtual time</i> (one frame every 1/fps of t, so the video clock is t; slow models record smoothly, the t label can be burned in, and <b>Video speed</b> scales it: 2 makes the video run twice as fast as t, 0.5 gives slow motion). Tick <b>scene</b> next to the button and <b>record</b> in the header of any graph to record those windows together: one press starts them all, and stopping gives one zip with a video for each. The <b>Rec</b> button of a graph records just that graph on its own.</p>
+</section>
+<section class="topic" id="h-cheat" data-title="Cheat sheet (every command)" hidden>
+<h3>Cheat sheet (every command)</h3>
+          <p><b>Scene shapes</b> (Drawn points box; every number may be an expression in the variables, parameters and t):</p>
+<pre>name: x, y                     a point
+name: x1, y1, x2, y2           a segment
+arrow v: p, vec                an arrow from point p along vec
+circle  c: x, y, r             outline of a circle, centre (x, y), radius r
+disk    d: x, y, r             filled circle
+square  s: x, y, side [, ang]  outline of a square, ang in radians
+block   b: x, y, side [, ang]  filled square
+rect    r: x, y, w, h [, ang]  outline of a rectangle (width w, height h)
+curve   c: F [, row]           a field drawn as a curve (1D grids)</pre>
+          <p>Shapes move when their numbers depend on variables or t, and the camera grows to keep them in view. Their colours are set in <b>Colours</b>.</p>
+          <p><b>Boundaries</b> (Fields box, one <code>boundary</code> line for the edge of the grid):</p>
+          <table class="ref"><tbody>
+            <tr><td><code>reflect</code></td><td>default; the edge cells copy their neighbours, so waves bounce back</td></tr>
+            <tr><td><code>wall</code></td><td>fields are forced to 0 on the edge (a fixed end); waves bounce back inverted, and some energy is lost</td></tr>
+            <tr><td><code>periodic</code></td><td>the left edge connects to the right and the top to the bottom, so a wave leaving one side comes back on the other</td></tr>
+            <tr><td><code>absorb [w] [s]</code></td><td>a damping layer <i>w</i> cells wide (default 12) with strength <i>s</i> (default 8) that swallows outgoing waves, the open-space edge</td></tr>
+            <tr><td><code>extrapolate</code> (or <code>free</code>)</td><td>continues the field in a straight line past the edge, so derivatives there are one-sided; a free end of a rope or rod</td></tr>
+          </tbody></table>
+          <p><b>Regions inside the grid</b> (<code>solid COND : KIND [for names]</code> marks where COND &gt; 0; <code>domain COND : KIND</code> marks everything <i>outside</i> that region). COND may use x, y, t and parameters, so regions can move or grow:</p>
+          <table class="ref"><tbody>
+            <tr><td><code>wall</code></td><td>field = 0 inside (a rigid obstacle or clamp)</td></tr>
+            <tr><td><code>fixed V</code></td><td>field held at V, which may depend on x, y, t (a source, a heater, a driven end); for vectors give a list <code>fixed (x, 0)</code></td></tr>
+            <tr><td><code>neumann</code></td><td>no flux through it: the field copies its free neighbours, a hard reflecting wall</td></tr>
+            <tr><td><code>absorb S</code></td><td>damping of strength S (may vary with x and y), a sponge or a detector</td></tr>
+            <tr><td><code>for u, v</code></td><td>limits the region to some fields</td></tr>
+          </tbody></table>
+<pre>solid (x-2)^2 + y^2 < 1 : wall
+solid x < -4 + sin(t) : neumann        # a moving wall
+domain x^2 + y^2 < 25 : wall           # keep only a disc alive
+solid abs(x) < 0.2 and y > 1 : absorb 3 for psi</pre>
+          <p>The Draw row under the scene writes these lines for you: circle, box and pencil (obstacles), bump (adds <code>A*exp(-((x-cx)^2+(y-cy)^2)/s^2)</code> to an <code>init</code> line) and picture (dark pixels become obstacles). <b>Undo</b> restores the box.</p>
+          <p><b>Matrices</b> (see 4a):</p>
+          <table class="ref"><tbody>
+            <tr><td><code>[[a, b], [c, d]]</code>, <code>mat(r1, r2[, r3])</code></td><td>a 2x2, 2x3, 3x2 or 3x3 matrix from its rows</td></tr>
+            <tr><td><code>matrix S[2]</code>, <code>matrix S[3]</code></td><td>declares a 2x2 or 3x3 matrix field (Fields box); entries are <code>S_xx, S_xy, …</code></td></tr>
+            <tr><td><code>A*B</code>, <code>A*v</code>, <code>A^n</code>, <code>k*A</code>, <code>A±B</code></td><td>product, matrix times vector, integer power (negative = inverse), scaling, sum</td></tr>
+            <tr><td><code>transpose inv det trace sym skew dev</code></td><td>transpose, inverse (2x2, 3x3), determinant, trace, symmetric part, antisymmetric part, trace-free part</td></tr>
+            <tr><td><code>eye(n) diag(a, b) outer(a, b)</code></td><td>identity, diagonal matrix, outer product</td></tr>
+            <tr><td><code>ddot(A, B) row(A, i) col(A, j) A.xy A.x</code></td><td>double contraction A:B, a row or column as a vector, one entry, the first row</td></tr>
+            <tr><td><code>grad(v) hess(u) div(T) lap(T)</code></td><td>Jacobian of a vector field, Hessian of a scalar field, row-wise divergence of a matrix field (a vector), entry-wise Laplacian</td></tr>
+          </tbody></table>
+          <p><b>Notation</b></p>
+          <table class="ref"><tbody>
+            <tr><td><code>x'</code>, <code>x''</code>, <code>dx/dt</code>, <code>d2x/dt2</code></td><td>time derivatives on the left of an equation</td></tr>
+            <tr><td><code>du/dx</code>, <code>d2u/dx2</code>, <code>∂²u/∂x∂y</code></td><td>space derivatives of a field, on the right of a field equation; same as <code>Dx(u)</code>, <code>Dxx(u)</code>, <code>Dxy(u)</code></td></tr>
+            <tr><td><code>grad div curl lap Dx Dy Dxx Dyy Dxy</code></td><td>vector calculus on grid fields; the argument may be any expression (a hidden helper field _d1, _d2, … is created for it)</td></tr>
+            <tr><td><code>adv(v, u)</code></td><td>advective derivative (v·∇)u of a scalar, vector or matrix field; v and u may be expressions</td></tr>
+            <tr><td><code>sample(F, px, py)</code>, <code>fsum(U)</code>, <code>fmax(U)</code></td><td>read a field at a point, integrate it, or take its largest size</td></tr>
+            <tr><td><code>const N = 5</code></td><td>a whole number usable in macros and grid sizes</td></tr>
+            <tr><td><code>for i in 1..N</code> … <code>end</code></td><td>repeats lines with <code>{i}</code>, <code>{i+1}</code>, <code>{i-1}</code> replaced; nested: <code>for i in 1..N, j in 1..M</code>; one line: <code>for i in 1..N: x{i} = {i}</code></td></tr>
+            <tr><td><code>sum(j in 1..N if j != {i}, expr)</code>, <code>prod(…)</code></td><td>sums and products of terms inside an expression (the <code>if</code> part is optional)</td></tr>
+            <tr><td><code>scalar u</code>, <code>vector E[2]</code>, <code>complex psi</code>, <code>init u = …</code></td><td>declare grid fields and give their starting values</td></tr>
+          </tbody></table>
+          <p><b>Data, random numbers and runs</b> (Actions box and equations)</p>
+          <table class="ref"><tbody>
+            <tr><td><code>list hits[2] max 5000</code></td><td>declares a list with 2 values per entry, keeping at most 5000 (when full, the oldest 5% drop out). <code>[1]</code> (the default) is a plain list of numbers; up to 6 values per entry</td></tr>
+            <tr><td><code>seed 7</code></td><td>makes <code>rand</code>, <code>randn</code> and <code>pick</code> repeat exactly</td></tr>
+            <tr><td><code>push hits e1, e2</code></td><td>adds an entry; the values are expressions</td></tr>
+            <tr><td><code>push hits pick(rho)</code></td><td>adds a random (x, y) of the grid drawn with probability proportional to the field <code>rho</code> (a quantum measurement)</td></tr>
+            <tr><td><code>clear hits</code></td><td>empties a list; the Data card's <b>Clear</b> empties all and restarts the run count</td></tr>
+            <tr><td><code>restart</code></td><td>starts the simulation over from the initial state, keeping the lists</td></tr>
+            <tr><td><code>rand()</code>, <code>randn()</code>, <code>randint(a, b)</code></td><td>uniform in [0, 1) (<code>rand(b)</code> in [0, b), <code>rand(a, b)</code> in [a, b)), normal with mean 0 and deviation 1 (<code>randn(m, s)</code> for mean m and deviation s), and a random whole number from a to b including both</td></tr>
+            <tr><td><code>runs</code></td><td>how many restarts have happened</td></tr>
+            <tr><td><code>len(L)</code>, <code>mean(L [, k])</code>, <code>std</code>, <code>lmin</code>, <code>lmax</code>, <code>lget(L, i [, k])</code></td><td>facts about a list, for equations and plots; k picks the value inside an entry (0 = x, 1 = y), and a negative i counts from the end</td></tr>
+          </tbody></table>
+<pre>list hits[2] max 20000
+at 2.6: push hits pick(screen); restart     # one electron per run</pre>
+          <p><b>Actions</b>: <code>when COND [once]</code>, <code>at T</code>, <code>every P</code>, <code>action Name</code>, with statements separated by <code>;</code>: <code>set v to e</code>, <code>stop</code>, <code>push</code>, <code>clear</code>, <code>restart</code>.</p>
+          <p><b>Saving and sharing</b>: <b>Save / load</b> downloads or uploads a file, and the share link holds the whole system in the address after <code>#sys-</code>. The system name, layout, visible fields, colours and view are saved with it.</p>
+          <p><b>Recording</b>: <i>real time</i> films the canvas as you watch; <i>virtual time</i> advances the model in exact steps of 1/fps of t and writes one frame each, so one second of video is one unit of t however slow the model is. Each card records alone.</p>
+</section>
+        <p id="helpNone" class="hp" hidden>Nothing in the help matches that.</p>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1189,18 +1374,105 @@ function parseActs(text) {
 
 // ---------- vector variables: (a, b) tuples, dot/cross/norm, r.x; expanded into scalar lines ----------
 const VCOMP = ['x', 'y', 'z'];
-const vcomp = (base, i, n, cx) => base + '_' + (cx ? (i ? 'im' : 're') : n <= 3 ? VCOMP[i] : i + 1);
+
+// ----- derivatives of expressions without needless helper fields -----
+// Dx is linear, so sums are split, constant factors are pulled out, Dx(Dx(f)) becomes Dxx(f),
+// and only what is really left (a product or function of fields) gets a helper.
+const D_COMPOSE = { 'Dx|Dx': 'Dxx', 'Dx|Dy': 'Dxy', 'Dy|Dx': 'Dxy', 'Dy|Dy': 'Dyy' };
+const D_MATHF = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log10', 'log2', 'sqrt', 'cbrt', 'abs', 'sign', 'floor', 'ceil', 'round', 'min', 'max', 'pow', 'hypot', 'ifelse', 'step', 'clamp', 'mod']);
+const dNorm = e => { e = e.replace(/\s+/g, ''); while (e[0] === '(' && dClose(e, 0) === e.length - 1) e = e.slice(1, -1); return e; };
+function dClose(e, i) { let d = 0; for (let k = i; k < e.length; k++) { if (e[k] === '(') d++; else if (e[k] === ')' && --d === 0) return k; } return -1; }
+// split at top-level operators; returns [{op, t}] with op the operator in front of the piece ('' for the first)
+function dSplit(e, ops) {
+  const out = []; let d = 0, start = 0, op = '';
+  for (let i = 0; i < e.length; i++) {
+    const c = e[i];
+    if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--;
+    else if (d === 0 && ops.includes(c)) {
+      const prev = e.slice(0, i).trimEnd(), pc = prev[prev.length - 1];
+      let bin = prev.length > 0 && /[\p{L}\p{N}_.')\]]/u.test(pc);
+      if (bin && (c === '+' || c === '-') && /(^|[^\p{L}\p{N}_'.])(\d+\.?\d*|\.\d+)[eE]$/u.test(prev)) bin = false;   // 1e-5
+      if (bin) { out.push({ op, t: e.slice(start, i) }); op = c; start = i + 1; }
+    }
+  }
+  out.push({ op, t: e.slice(start) });
+  return out;
+}
+function dIsConst(e, A) {
+  const re = /(?<![\p{L}\p{N}_.'])([\p{L}_][\p{L}\p{N}_]*'*)/gu;
+  for (const m of e.matchAll(re)) {
+    const id = m[1], after = e.slice(m.index + id.length).trimStart();
+    if (after[0] === '(') { if (!D_MATHF.has(id)) return false; continue; }
+    if (A.fields.has(id)) return false;
+    const us = id.lastIndexOf('_');
+    if (us > 0 && A.fields.has(id.slice(0, us))) return false;
+    if (A.consts.has(id) || (us > 0 && A.consts.has(id.slice(0, us))) || id === 'pi' || id === 'e' || id === 'tau') continue;
+    return false;
+  }
+  return true;
+}
+// one term: {d} when its derivative needs no helper, else {core, k}: the derivative is op(helper(core)) * k
+function dTerm(op, t, A) {
+  const e = dNorm(t);
+  if (e === '' || dIsConst(e, A)) return { d: '0' };
+  if (e[0] === '-' || e[0] === '+') {
+    const r = dTerm(op, e.slice(1), A), neg = e[0] === '-';
+    if (r.d !== undefined) return { d: r.d === '0' ? '0' : (neg ? '-' : '') + dwrap(r.d) };
+    return { core: r.core, k: (neg ? '*(-1)' : '') + r.k };
+  }
+  const terms = dSplit(e, '+-');
+  if (terms.length > 1) return { d: smartD(op, e, A) };
+  const fac = dSplit(e, '*/');
+  if (fac.length > 1) {
+    const isC = fac.map(q => dIsConst(q.t, A)), non = fac.filter((q, i) => !isC[i]);
+    if (non.length === 1 && non[0].op !== '/') {
+      const r = dTerm(op, non[0].t, A), ks = fac.filter((q, i) => isC[i]).map(q => (q.op || '*') + '(' + q.t.trim() + ')').join('');
+      if (r.d !== undefined) return r.d === '0' ? { d: '0' } : { d: dwrap(r.d) + ks };
+      return { core: r.core, k: r.k + ks };
+    }
+    return { core: e, k: '' };
+  }
+  if (/^[\p{L}_][\p{L}\p{N}_]*'*$/u.test(e)) {
+    if ((e === 'x' || e === 'y') && !A.fields.has(e)) return { d: op === 'D' + e ? '1' : '0' };   // the coordinates themselves
+    return { d: op + '(' + e + ')' };
+  }
+  const m = /^(Dx|Dy)\(([\p{L}_][\p{L}\p{N}_]*'*)\)$/u.exec(e);
+  if (m && D_COMPOSE[op + '|' + m[1]]) return { d: D_COMPOSE[op + '|' + m[1]] + '(' + m[2] + ')' };
+  return { core: e, k: '' };
+}
+function smartD(op, e0, A) {
+  const e = dNorm(e0);
+  if (e === '' || dIsConst(e, A)) return '0';
+  const terms = dSplit(e, '+-').filter(q => q.t.trim() !== '');
+  const parts = [], exp = [];
+  terms.forEach(q => {
+    const sg = q.op || '+', r = dTerm(op, q.t, A);
+    if (r.d !== undefined) { if (r.d !== '0') parts.push({ sg, s: r.d }); } else exp.push({ sg, t: q.t.trim(), r });
+  });
+  if (exp.length === 1) parts.push({ sg: exp[0].sg, s: op + '(' + A.aux(exp[0].r.core) + ')' + exp[0].r.k });
+  else if (exp.length > 1) parts.push({ sg: '+', s: op + '(' + A.aux(exp.map((x, i) => (i ? ' ' + x.sg + ' ' : x.sg === '-' ? '-' : '') + x.t).join('')) + ')' });
+  if (!parts.length) return '0';
+  if (parts.length === 1 && parts[0].sg === '+') return parts[0].s;
+  return parts.map((q, i) => (i ? ' ' + q.sg + ' ' : q.sg === '-' ? '-' : '') + dwrap(q.s)).join('');
+}
+const dwrap = d => (d === '0' || d === '1' || /^[\p{L}_][\p{L}\p{N}_]*\([^()]*\)$/u.test(d) ? d : '(' + d + ')');
+const MATS = new Map();   // matrix name -> [rows, columns]; its entries are scalars named S_xx, S_xy, ...
+const vcomp = (base, i, n, cx) => {
+  const sh = !cx && MATS.get(base);
+  if (sh && sh[0] * sh[1] === n) return base + '_' + VCOMP[Math.floor(i / sh[1])] + VCOMP[i % sh[1]];
+  return base + '_' + (cx ? (i ? 'im' : 're') : n <= 3 ? VCOMP[i] : i + 1);
+};
 const CXFUNCS = new Set(['re', 'im', 'conj', 'arg', 'polar', 'complex']);
 const RE_CXFN = /(^|[^\p{L}\p{N}_'.])(re|im|conj|arg|polar|complex)\s*\(/u;
 const cxv = (re, im) => ({ n: 2, cx: true, c: [re, im] });
 const cxPromote = v => (v.cx ? v : cxv(v.c[0], { s: '0', p: 5 }));
-const VFUNCS = new Set(['dot', 'cross', 'norm', 'mag', 'unit', 'perp', 'rot', 'proj', 'angle', 'grad', 'div', 'curl', 'lap']);
+const VFUNCS = new Set(['dot', 'cross', 'norm', 'mag', 'unit', 'perp', 'rot', 'proj', 'angle', 'grad', 'div', 'curl', 'lap', 'mat', 'adv', 'transpose', 'trace', 'det', 'inv', 'eye', 'diag', 'outer', 'sym', 'skew', 'dev', 'ddot', 'hess', 'row', 'col']);
 const RE_FDECL = new RegExp('^(' + NAME + ')(?:\\[(\\d)\\])?$', 'u');
 const RE_FNAME = new RegExp('^' + NAME + "'*$", 'u');
 const RE_VID = new RegExp(NAME + "'*", 'gu');
 const RE_LHS1 = new RegExp('^(' + NAME + ")('*)\\s*(\\(\\s*0\\s*\\))?$", 'u');
 const RE_ZERO = /^0(\.0*)?$/;
-const RE_SET = new RegExp('^set\\s+(' + NAME + "'*)(?:\\.(x|y|z|re|im))?\\s*(?:=|to\\b)\\s*(.+)$", 'iu');
+const RE_SET = new RegExp('^set\\s+(' + NAME + "'*)(?:\\.([xyz]{1,2}|re|im))?\\s*(?:=|to\\b)\\s*(.+)$", 'iu');
 
 function vlex(src) {
   const out = [], OP = /\*\*|<=|>=|[-+*\/^(),<>\[\].]/y;
@@ -1230,14 +1502,16 @@ function hasTuple(src) {
   }
   return false;
 }
+const RE_FOP = new RegExp("(?:^|[^\\p{L}\\p{N}_'.])(?:Dx|Dy|Dxx|Dyy|Dxy|sample)\\s*\\(\\s*(?!" + NAME + "'*\\s*[,)])", 'u');
 function needsV(src, ctx, noTuple) {
   if (src.indexOf('[') >= 0) return true;
+  if (ctx.aux && RE_FOP.test(src)) return true;
   for (const m of src.matchAll(RE_VID)) {
     const b = m[0].replace(/'+$/, '');
     if (ctx.vecs.has(b) || VFUNCS.has(b) || ctx.vfns.has(b) || ctx.cxs.has(b) || ctx.imag.has(b)) return true;
   }
   if (RE_CXFN.test(src)) return true;
-  if (/[\p{L}\p{N}_')\]]\s*\.\s*(x|y|z|re|im)\b/u.test(src)) return true;
+  if (/[\p{L}\p{N}_')\]]\s*\.\s*([xyz]{1,2}|re|im)\b/u.test(src)) return true;
   return noTuple ? false : hasTuple(src);
 }
 
@@ -1297,6 +1571,39 @@ function vparse(src, ctx) {
   };
   const expect = o => { if (!isOp(o)) throw new Error("Expected '" + o + "'" + (p < tk.length ? " before '" + tk[p].v + "'" : ' at the end')); p++; };
   const lenStr = a => 'sqrt(' + a.c.map(c => wrap(c, 5) + '^2').join(' + ') + ')';
+  // ----- matrices: all algebra is written out entry by entry, like the vectors -----
+  const MM = (r, c, comps) => ({ n: r * c, shape: [r, c], c: comps });
+  const ent = (A, i, j) => A.c[i * A.shape[1] + j];
+  const sumT = terms => terms.reduce((acc, t) => (acc === null ? t : ad(acc, t, '+')), null) || { s: '0', p: 5 };
+  const dotc = (as, bs) => sumT(as.map((x, i) => tm(x, bs[i])));
+  const mmul = (A, B) => {
+    if (!B.shape) {
+      if (A.shape[1] !== B.n) throw new Error('A ' + A.shape[0] + 'x' + A.shape[1] + ' matrix times a vector needs ' + A.shape[1] + ' components, not ' + B.n);
+      return { n: A.shape[0], c: Array.from({ length: A.shape[0] }, (_, i) => dotc(A.c.slice(i * A.shape[1], (i + 1) * A.shape[1]), B.c)) };
+    }
+    if (A.shape[1] !== B.shape[0]) throw new Error('Cannot multiply a ' + A.shape[0] + 'x' + A.shape[1] + ' matrix by a ' + B.shape[0] + 'x' + B.shape[1] + ' matrix');
+    const out = [];
+    for (let i = 0; i < A.shape[0]; i++) for (let j = 0; j < B.shape[1]; j++) out.push(dotc(Array.from({ length: A.shape[1] }, (_, k) => ent(A, i, k)), Array.from({ length: A.shape[1] }, (_, k) => ent(B, k, j))));
+    return MM(A.shape[0], B.shape[1], out);
+  };
+  const mT = A => { const out = []; for (let j = 0; j < A.shape[1]; j++) for (let i = 0; i < A.shape[0]; i++) out.push(ent(A, i, j)); return MM(A.shape[1], A.shape[0], out); };
+  const sq = (A, what) => { if (!A || !A.shape || A.shape[0] !== A.shape[1]) throw new Error(what + ' needs a square matrix (2x2 or 3x3)'); return A.shape[0]; };
+  const mdet = A => {
+    const n = sq(A, 'det'), e = (i, j) => ent(A, i, j);
+    if (n === 2) return ad(tm(e(0, 0), e(1, 1)), tm(e(0, 1), e(1, 0)), '-');
+    const t1 = tm(e(0, 0), ad(tm(e(1, 1), e(2, 2)), tm(e(1, 2), e(2, 1)), '-')), t2 = tm(e(0, 1), ad(tm(e(1, 0), e(2, 2)), tm(e(1, 2), e(2, 0)), '-')), t3 = tm(e(0, 2), ad(tm(e(1, 0), e(2, 1)), tm(e(1, 1), e(2, 0)), '-'));
+    return ad(ad(t1, t2, '-'), t3, '+');
+  };
+  const meye = n => MM(n, n, Array.from({ length: n * n }, (_, k) => ({ s: Math.floor(k / n) === k % n ? '1' : '0', p: 5 })));
+  const minv = A => {
+    const n = sq(A, 'inv'), e = (i, j) => ent(A, i, j), d = mdet(A);
+    if (n === 2) return MM(2, 2, [e(1, 1), { s: '-' + R(e(0, 1), 2), p: 3 }, { s: '-' + R(e(1, 0), 2), p: 3 }, e(0, 0)].map(x => dv(x, d)));
+    const cof = (i, j) => { const r = [0, 1, 2].filter(q => q !== i), c = [0, 1, 2].filter(q => q !== j), m = ad(tm(e(r[0], c[0]), e(r[1], c[1])), tm(e(r[0], c[1]), e(r[1], c[0])), '-'); return (i + j) % 2 ? { s: '-' + R(m, 2), p: 3 } : m; };
+    const out = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out.push(dv(cof(j, i), d));
+    return MM(3, 3, out);
+  };
+  const needM = (a, what) => { if (!a || !a.shape) throw new Error(what + ' takes a matrix, such as [[a, b], [c, d]]'); return a; };
+  const msub = (A, B) => MM(A.shape[0], A.shape[1], A.c.map((c, i) => ad(c, B.c[i], '-')));
   function lor() {
     let a = land();
     while (isW('or')) { p++; const b = land(); a = S(wrap(one(a, 'or'), 0) + ' or ' + wrap(one(b, 'or'), 0), 0); }
@@ -1324,8 +1631,9 @@ function vparse(src, ctx) {
         a = cxv(ad(A.c[0], B.c[0], op), ad(A.c[1], B.c[1], op));
         continue;
       }
+      if ((a.shape || b.shape) && !(a.shape && b.shape && a.shape[0] === b.shape[0] && a.shape[1] === b.shape[1])) throw new Error('Cannot ' + (op === '+' ? 'add' : 'subtract') + ' a matrix and something of another shape' + (a.n === 1 || b.n === 1 ? ' (a number is not a matrix: use a * eye(n))' : ''));
       if (a.n !== b.n) throw new Error(a.n === 1 || b.n === 1 ? 'Cannot ' + (op === '+' ? 'add' : 'subtract') + ' a number and a vector' : 'Cannot ' + (op === '+' ? 'add' : 'subtract') + ' vectors with ' + a.n + ' and ' + b.n + ' components');
-      a = { n: a.n, c: a.c.map((c, i) => ({ s: wrap(c, 1) + ' ' + op + ' ' + R(b.c[i], op === '-' ? 2 : 1), p: 1 })) };
+      a = { n: a.n, shape: a.shape, c: a.c.map((c, i) => ({ s: wrap(c, 1) + ' ' + op + ' ' + R(b.c[i], op === '-' ? 2 : 1), p: 1 })) };
     }
     return a;
   }
@@ -1340,18 +1648,23 @@ function vparse(src, ctx) {
         else throw new Error('Cannot multiply or divide a complex number by a vector');
         continue;
       }
+      if (a.shape || b.shape) {
+        if (op === '/' && b.n > 1) throw new Error('Cannot divide by a matrix: multiply by inv(A) instead');
+        if (a.shape && b.n > 1) { a = mmul(a, b); continue; }
+        if (b.shape && a.n > 1) throw new Error('A vector times a matrix: write A*v, or transpose(A)*v for the other way');
+      }
       if (a.n > 1 && b.n > 1) throw new Error('Use dot(a, b) or cross(a, b) to multiply two vectors');
       if (a.n === 1 && b.n > 1) {
         if (op === '/') throw new Error('Cannot divide a number by a vector');
-        a = { n: b.n, c: b.c.map(c => ({ s: wrap(a.c[0], 2) + '*' + R(c, 2), p: 2 })) };
+        a = { n: b.n, shape: b.shape, c: b.c.map(c => ({ s: wrap(a.c[0], 2) + '*' + R(c, 2), p: 2 })) };
       } else if (a.n > 1) {
-        a = { n: a.n, c: a.c.map(c => ({ s: wrap(c, 2) + op + R(b.c[0], op === '/' ? 3 : 2), p: 2 })) };
+        a = { n: a.n, shape: a.shape, c: a.c.map(c => ({ s: wrap(c, 2) + op + R(b.c[0], op === '/' ? 3 : 2), p: 2 })) };
       } else a = S(wrap(a.c[0], 2) + op + R(b.c[0], op === '/' ? 3 : 2), 2);
     }
     return a;
   }
   function unary() {
-    if (isOp('-')) { p++; const a = unary(); return { n: a.n, cx: a.cx, c: a.c.map(c => ({ s: '-' + R(c, 2), p: 3 })) }; }
+    if (isOp('-')) { p++; const a = unary(); return { n: a.n, cx: a.cx, shape: a.shape, c: a.c.map(c => ({ s: '-' + R(c, 2), p: 3 })) }; }
     if (isOp('+')) { p++; return unary(); }
     return power();
   }
@@ -1361,14 +1674,32 @@ function vparse(src, ctx) {
       p++;
       const b = unary();
       if (a.cx || b.cx) return cpow(toC(a, 'A power'), b);
+      if (!a.shape && a.n === 1 && b.n === 1 && b.c[0].s.trim() === '2' && /^sqrt\(/.test(a.c[0].s) && dClose(a.c[0].s, 4) === a.c[0].s.length - 1) return S('(' + a.c[0].s.slice(5, -1) + ')', 5);   // sqrt(A)^2 is just A
+      if (a.shape) {
+        if (a.shape[0] !== a.shape[1]) throw new Error('Only a square matrix has a power');
+        if (b.n !== 1 || !/^-?\d+$/.test(b.c[0].s.trim()) || Math.abs(+b.c[0].s) > 8) throw new Error('A matrix power must be a whole number from -8 to 8, as in A^2');
+        const k = +b.c[0].s, base = k < 0 ? minv(a) : a;
+        let r = k === 0 ? meye(a.shape[0]) : base;
+        for (let q = 1; q < Math.abs(k); q++) r = mmul(r, base);
+        return r;
+      }
       return S(wrap(one(a, 'A power'), 5) + '^' + wrap(one(b, 'A power'), 3), 4);
     }
     return a;
   }
   function primary() {
     let v = atom();
-    while (isOp('.') && p + 1 < tk.length && tk[p + 1].t === 'id' && /^(x|y|z|re|im)$/.test(tk[p + 1].v)) {
-      const nm = tk[p + 1].v, i = v.cx ? (nm === 're' ? 0 : nm === 'im' ? 1 : -1) : VCOMP.indexOf(nm);
+    while (isOp('.') && p + 1 < tk.length && tk[p + 1].t === 'id' && /^([xyz]|[xyz][xyz]|re|im)$/.test(tk[p + 1].v)) {
+      const nm0 = tk[p + 1].v;
+      if (v.shape && !v.cx) {
+        const rI = VCOMP.indexOf(nm0[0]), cI = nm0.length === 2 ? VCOMP.indexOf(nm0[1]) : -1;
+        if (nm0.length > 2 || rI < 0 || rI >= v.shape[0] || (nm0.length === 2 && cI >= v.shape[1])) throw new Error('This matrix has no .' + nm0 + ' entry');
+        p += 2;
+        v = nm0.length === 2 ? { n: 1, c: [v.c[rI * v.shape[1] + cI]] } : { n: v.shape[1], c: v.c.slice(rI * v.shape[1], (rI + 1) * v.shape[1]) };
+        continue;
+      }
+      if (nm0.length === 2) throw new Error('Only matrices have two-letter entries such as .' + nm0);
+      const nm = nm0, i = v.cx ? (nm === 're' ? 0 : nm === 'im' ? 1 : -1) : VCOMP.indexOf(nm);
       p += 2;
       if (v.cx && i < 0) throw new Error('Complex numbers have .re and .im, not .' + nm);
       if (!v.cx && (nm === 're' || nm === 'im')) throw new Error('Only complex numbers have .' + nm);
@@ -1391,9 +1722,16 @@ function vparse(src, ctx) {
     if (t.t === 'op' && (t.v === '(' || t.v === '[')) {
       const close = t.v === '(' ? ')' : ']', first = lor();
       if (isOp(',')) {
-        const items = first.c.slice();
-        while (isOp(',')) { p++; items.push(...lor().c); }
+        const parts = [first];
+        while (isOp(',')) { p++; parts.push(lor()); }
         expect(close);
+        if (close === ']' && parts.length >= 2 && parts.length <= 3 && first.n >= 2 && first.n <= 3 && parts.every(q => q.n === first.n && !q.cx && !q.shape)) {
+          const c = []; parts.forEach(q => c.push(...q.c));
+          return { n: c.length, shape: [parts.length, first.n], c };
+        }
+        if (close === ']' && parts.some(q => q.n > 1 && !q.cx) && parts.every(q => q.n > 1)) throw new Error('The rows of a matrix [[a, b], [c, d]] need the same number of entries (2 or 3), with 2 or 3 rows');
+        const items = [];
+        parts.forEach(q => items.push(...q.c));
         return { n: items.length, c: items };
       }
       expect(close);
@@ -1416,6 +1754,12 @@ function vparse(src, ctx) {
       }
       if (name === 'conj') { need(1, 'conj'); const a = toC(args[0], 'conj'); return cxv(a.c[0], { s: '-' + R(a.c[1], 2), p: 3 }); }
       if (name === 'arg') { need(1, 'arg'); return S(ang(toC(args[0], 'arg')), 5); }
+      if (name === 'adv') {
+        need(2, 'adv'); const v = args[0], u = args[1];
+        if (v.n < 2 || v.cx || v.shape) throw new Error('adv(v, u) takes a velocity vector v and then the field u it carries: (v . grad) u');
+        const dq2 = (o, c) => { if (RE_FNAME.test(c.s)) return o + '(' + c.s + ')'; if (!ctx.dA) throw new Error('adv needs a field name, as in adv(v, u)'); return dwrap(smartD(o, c.s, ctx.dA)); };
+        return { n: u.n, cx: u.cx, shape: u.shape, c: u.c.map(c => ad(tm(v.c[0], { s: dq2('Dx', c), p: 5 }), tm(v.c[1], { s: dq2('Dy', c), p: 5 }), '+')) };
+      }
       if (args.some(a => a.cx)) {
         if (name === 'abs' || name === 'norm' || name === 'mag') { need(1, name); return S(rad(args[0]), 5); }
         if (name === 'pow') { need(2, 'pow'); return cpow(toC(args[0], 'pow'), toC(args[1], 'pow')); }
@@ -1428,7 +1772,10 @@ function vparse(src, ctx) {
           return cxv({ s: name + '(' + [args[0].c[0].s].concat(rest).join(', ') + ')', p: 5 }, { s: name + '(' + [args[0].c[1].s].concat(rest).join(', ') + ')', p: 5 });
         }
         if (['Dx', 'Dy', 'Dxx', 'Dyy', 'Dxy', 'lap'].includes(name) && args.length === 1 && args[0].cx) {
-          return { n: 2, cx: true, c: args[0].c.map(c => { const u = c.s; if (!RE_FNAME.test(u)) throw new Error(name + ' needs a field name'); return name === 'lap' ? { s: 'Dxx(' + u + ') + Dyy(' + u + ')', p: 1 } : { s: name + '(' + u + ')', p: 5 }; }) };
+          return { n: 2, cx: true, c: args[0].c.map(c => {
+            const q = o => { if (RE_FNAME.test(c.s)) return o + '(' + c.s + ')'; if (!ctx.dA) throw new Error(name + ' needs a field name'); return dwrap(smartD(o, c.s, ctx.dA)); };
+            return name === 'lap' ? { s: q('Dxx') + ' + ' + q('Dyy'), p: 1 } : { s: q(name), p: 5 };
+          }) };
         }
         if (name === 'sample' && (args.length === 3 || args.length === 2) && args[0].cx) {
           const rest = args.slice(1).map(a => one(a, 'sample').s).join(', ');
@@ -1448,39 +1795,94 @@ function vparse(src, ctx) {
         if (a.n === 2) return S(m(a.c[0], b.c[1]) + ' - ' + m(a.c[1], b.c[0]), 1);
         return { n: 3, c: [[1, 2], [2, 0], [0, 1]].map(([i, j]) => ({ s: m(a.c[i], b.c[j]) + ' - ' + m(a.c[j], b.c[i]), p: 1 })) };
       }
+      if (name === 'mat') {
+        if (args.length < 2 || args.length > 3 || args.some(a => a.cx || a.shape || a.n !== args[0].n || a.n < 2 || a.n > 3)) throw new Error('mat takes 2 or 3 rows, each a vector with 2 or 3 entries: mat((a, b), (c, d))');
+        return MM(args.length, args[0].n, flat);
+      }
+      if (name === 'transpose') { need(1, name); return mT(needM(args[0], name)); }
+      if (name === 'trace') { need(1, name); const A = needM(args[0], name), n = sq(A, 'trace'); return { n: 1, c: [sumT(Array.from({ length: n }, (_, i) => ent(A, i, i)))] }; }
+      if (name === 'det') { need(1, name); return { n: 1, c: [mdet(needM(args[0], name))] }; }
+      if (name === 'inv') { need(1, name); return minv(needM(args[0], name)); }
+      if (name === 'eye') { need(1, name); const k = +one(args[0], 'eye').s; if (!(k === 2 || k === 3)) throw new Error('eye(2) or eye(3) gives the identity matrix'); return meye(k); }
+      if (name === 'diag') {
+        const d = args.length === 1 && args[0].n > 1 && !args[0].shape ? args[0].c : args.every(a => a.n === 1 && !a.cx) ? flat : null;
+        if (!d || d.length < 2 || d.length > 3) throw new Error('diag takes 2 or 3 numbers, or one vector: diag(a, b)');
+        const k = d.length; return MM(k, k, Array.from({ length: k * k }, (_, q) => (Math.floor(q / k) === q % k ? d[q % k] : { s: '0', p: 5 })));
+      }
+      if (name === 'outer') {
+        need(2, name); const a = args[0], b = args[1];
+        if (a.n < 2 || b.n < 2 || a.shape || b.shape) throw new Error('outer takes two vectors');
+        const out = []; a.c.forEach(x => b.c.forEach(y => out.push(tm(x, y)))); return MM(a.n, b.n, out);
+      }
+      if (name === 'sym' || name === 'skew') {
+        need(1, name); const A = needM(args[0], name); sq(A, name); const T = mT(A), h = { s: '0.5', p: 5 };
+        return MM(A.shape[0], A.shape[1], A.c.map((c, i) => tm(h, name === 'sym' ? ad(c, T.c[i], '+') : ad(c, T.c[i], '-'))));
+      }
+      if (name === 'dev') {
+        need(1, name); const A = needM(args[0], name), n = sq(A, 'dev'), tr = sumT(Array.from({ length: n }, (_, i) => ent(A, i, i)));
+        return MM(n, n, A.c.map((c, i) => (Math.floor(i / n) === i % n ? ad(c, dv(tr, { s: String(n), p: 5 }), '-') : c)));
+      }
+      if (name === 'ddot') {
+        need(2, name); const A = needM(args[0], name), B = needM(args[1], name);
+        if (A.shape[0] !== B.shape[0] || A.shape[1] !== B.shape[1]) throw new Error('ddot needs two matrices of the same shape');
+        return { n: 1, c: [dotc(A.c, B.c)] };
+      }
+      if (name === 'row' || name === 'col') {
+        need(2, name); const A = needM(args[0], name), k = +one(args[1], name).s - 1;
+        if (name === 'row') { if (!(k >= 0 && k < A.shape[0])) throw new Error('row number out of range (rows are numbered from 1)'); return { n: A.shape[1], c: A.c.slice(k * A.shape[1], (k + 1) * A.shape[1]) }; }
+        if (!(k >= 0 && k < A.shape[1])) throw new Error('column number out of range (columns are numbered from 1)');
+        return { n: A.shape[0], c: Array.from({ length: A.shape[0] }, (_, i) => ent(A, i, k)) };
+      }
       if (name === 'norm' || name === 'mag' || (name === 'abs' && args.length === 1 && args[0].n > 1)) { need(1, name); return S(lenStr(args[0]), 5); }
       if (name === 'unit') { need(1, 'unit'); const d = lenStr(args[0]); return { n: args[0].n, c: args[0].c.map(c => ({ s: wrap(c, 2) + '/' + d, p: 2 })) }; }
       if (name === 'perp') { need(1, 'perp'); const a = args[0]; if (a.n !== 2) throw new Error('perp needs a 2D vector'); return { n: 2, c: [{ s: '-' + wrap(a.c[1], 2), p: 3 }, a.c[0]] }; }
       if (name === 'ifelse' && args.length === 3 && (args[1].n > 1 || args[2].n > 1)) {
         if (args[1].n !== args[2].n) throw new Error('ifelse needs two vectors of the same size');
         const cond = one(args[0], 'ifelse').s;
-        return { n: args[1].n, c: args[1].c.map((c, i) => ({ s: 'ifelse(' + cond + ', ' + c.s + ', ' + args[2].c[i].s + ')', p: 5 })) };
+        return { n: args[1].n, shape: args[1].shape, c: args[1].c.map((c, i) => ({ s: 'ifelse(' + cond + ', ' + c.s + ', ' + args[2].c[i].s + ')', p: 5 })) };
       }
-      const fname = c => { if (!RE_FNAME.test(c.s)) throw new Error(name + ' needs a field name, as in ' + name + '(E). For an expression, define it as a helper field first'); return c.s; };
+      const fname = c => { if (RE_FNAME.test(c.s)) return c.s; if (ctx.aux) return ctx.aux(c.s); throw new Error(name + ' needs a field name, as in ' + name + '(E). For an expression, define it as a helper field first'); };
+      const dop = (o, c) => { if (RE_FNAME.test(c.s)) return o + '(' + c.s + ')'; if (!ctx.dA) fname(c); return smartD(o, c.s, ctx.dA); };
+      const dq = (o, c) => dwrap(dop(o, c));
+      if (name === 'hess') {
+        need(1, 'hess'); if (args[0].n !== 1) throw new Error('hess takes a scalar field');
+        const d = o => ({ s: dq(o, args[0].c[0]), p: 5 });
+        return MM(2, 2, [d('Dxx'), d('Dxy'), d('Dxy'), d('Dyy')]);
+      }
+      if (name === 'grad' && args[0].n > 1 && !args[0].shape) {
+        need(1, 'grad'); const a = args[0], k = a.n, out = [];
+        a.c.forEach(c => { out.push({ s: dq('Dx', c), p: 5 }, { s: dq('Dy', c), p: 5 }); if (k === 3) out.push({ s: '0', p: 5 }); });
+        return MM(k, k === 3 ? 3 : 2, out);
+      }
+      if (name === 'div' && args[0].shape) {
+        need(1, 'div'); const T = args[0];
+        if (T.shape[1] < 2) throw new Error('div of a matrix needs at least 2 columns');
+        return { n: T.shape[0], c: Array.from({ length: T.shape[0] }, (_, i) => ({ s: dq('Dx', ent(T, i, 0)) + ' + ' + dq('Dy', ent(T, i, 1)), p: 1 })) };
+      }
       if (name === 'grad') {
         need(1, 'grad'); if (args[0].n !== 1) throw new Error('grad takes a scalar field');
-        const u = fname(args[0].c[0]); return { n: 2, c: [{ s: 'Dx(' + u + ')', p: 5 }, { s: 'Dy(' + u + ')', p: 5 }] };
+        return { n: 2, c: [{ s: dq('Dx', args[0].c[0]), p: 5 }, { s: dq('Dy', args[0].c[0]), p: 5 }] };
       }
       if (name === 'div') {
         need(1, 'div'); const a = args[0]; if (a.n < 2) throw new Error('div takes a vector field');
-        return S('Dx(' + fname(a.c[0]) + ') + Dy(' + fname(a.c[1]) + ')', 1);
+        return S(dq('Dx', a.c[0]) + ' + ' + dq('Dy', a.c[1]), 1);
       }
       if (name === 'curl') {
         need(1, 'curl'); const a = args[0]; if (a.n < 2) throw new Error('curl takes a vector field');
-        const f = a.c.map(fname), d2 = 'Dx(' + f[1] + ') - Dy(' + f[0] + ')';
+        const d2 = dq('Dx', a.c[1]) + ' - ' + dq('Dy', a.c[0]);
         if (a.n === 2) return S(d2, 1);
-        return { n: 3, c: [{ s: 'Dy(' + f[2] + ')', p: 5 }, { s: '-Dx(' + f[2] + ')', p: 3 }, { s: d2, p: 1 }] };
+        return { n: 3, c: [{ s: dq('Dy', a.c[2]), p: 5 }, { s: '-' + dq('Dx', a.c[2]), p: 3 }, { s: d2, p: 1 }] };
       }
       if (name === 'lap') {
         need(1, 'lap'); const a = args[0];
-        return { n: a.n, c: a.c.map(c => { const u = fname(c); return { s: 'Dxx(' + u + ') + Dyy(' + u + ')', p: 1 }; }) };
+        return { n: a.n, shape: a.shape, c: a.c.map(c => ({ s: dq('Dxx', c) + ' + ' + dq('Dyy', c), p: 1 })) };
       }
       if ((name === 'Dx' || name === 'Dy' || name === 'Dxx' || name === 'Dyy' || name === 'Dxy') && args.length === 1 && args[0].n > 1) {
-        return { n: args[0].n, c: args[0].c.map(c => ({ s: name + '(' + fname(c) + ')', p: 5 })) };
+        return { n: args[0].n, shape: args[0].shape, c: args[0].c.map(c => ({ s: dq(name, c), p: 5 })) };
       }
       if (name === 'sample' && (args.length === 3 || args.length === 2) && args[0].n > 1) {
         const rest = args.slice(1).map(a => one(a, 'sample').s).join(', ');
-        return { n: args[0].n, c: args[0].c.map(c => ({ s: 'sample(' + fname(c) + ', ' + rest + ')', p: 5 })) };
+        return { n: args[0].n, shape: args[0].shape, c: args[0].c.map(c => ({ s: 'sample(' + fname(c) + ', ' + rest + ')', p: 5 })) };
       }
       if (name === 'rot') {
         need(2, 'rot'); const a = args[0], th = wrap(one(args[1], 'rot'), 5); if (a.n !== 2) throw new Error('rot needs a 2D vector and an angle');
@@ -1498,6 +1900,10 @@ function vparse(src, ctx) {
         if (a.n === 2) return S('atan2(' + w(a.c[0]) + '*' + w(b.c[1]) + ' - ' + w(a.c[1]) + '*' + w(b.c[0]) + ', ' + dab + ')', 5);
         return S('acos((' + dab + ')/(' + lenStr(a) + '*' + lenStr(b) + '))', 5);
       }
+      if (ctx.aux && args.length >= 1 && args[0].n === 1 && !args[0].cx && !RE_FNAME.test(args[0].c[0].s)) {
+        if (args.length === 1 && (name === 'Dx' || name === 'Dy' || name === 'Dxx' || name === 'Dyy' || name === 'Dxy')) return S(dwrap(smartD(name, args[0].c[0].s, ctx.dA)), 5);
+        if (name === 'sample' && (args.length === 2 || args.length === 3)) return S('sample(' + ctx.aux(args[0].c[0].s) + ', ' + args.slice(1).map(a => one(a, 'sample').s).join(', ') + ')', 5);
+      }
       const argStr = flat.map(c => c.s).join(', ');
       if (ctx.vfns.has(name)) { const n = ctx.vfns.get(name); return { n, cx: ctx.cxfns.has(name), c: Array.from({ length: n }, (_, i) => ({ s: vcomp(name, i, n) + '(' + argStr + ')', p: 5 })) }; }
       if (has(FUNCS, name) && flat.length !== args.length) throw new Error(name + '() needs single numbers. Use norm(v) for a length or v.x for a component');
@@ -1506,7 +1912,7 @@ function vparse(src, ctx) {
     const base = name.replace(/'+$/, ''), pr = name.slice(base.length);
     if (ctx.cxs.has(base)) return cxv({ s: vcomp(base, 0, 2, true) + pr, p: 5 }, { s: vcomp(base, 1, 2, true) + pr, p: 5 });
     if (!pr && ctx.imag.has(name)) return cxv({ s: '0', p: 5 }, { s: '1', p: 5 });
-    if (ctx.vecs.has(base)) { const n = ctx.vecs.get(base); return { n, c: Array.from({ length: n }, (_, i) => ({ s: vcomp(base, i, n) + pr, p: 5 })) }; }
+    if (ctx.vecs.has(base)) { const n = ctx.vecs.get(base); return { n, shape: MATS.get(base), c: Array.from({ length: n }, (_, i) => ({ s: vcomp(base, i, n) + pr, p: 5 })) }; }
     return S(name, 5);
   }
   const v = lor();
@@ -1518,13 +1924,41 @@ function expandAll(T) {
   const PM = {};
   T = Object.assign({}, T);
   for (const k of ['eq', 'funcs', 'params', 'ic', 'draw', 'acts', 'fields']) { const r = preText(T[k]); T[k] = r.text; PM[k] = r.map; }
+  MATS.clear();
   const errs = [], vecs = new Map(), vfns = new Map(), ctx = { vecs, vfns, cxs: new Set(), cxfns: new Set(), imag: new Set() };
+  // derivatives of expressions: Dx(u*v), lap(a + b), grad(f(x, y)) get an automatic helper field (_d1, _d2, ...)
+  const auxQ = [], auxMap = new Map();
+  let realAux = null;
+  if (/^\s*grid\b/im.test(T.fields || '')) {
+    const fieldNames = new Set(), constNames = new Set(['t']);
+    const idRe = /^\s*(?:init\s+)?([\p{L}_][\p{L}\p{N}_]*)'*\s*(?:=|$)/u;
+    String(T.fields || '').split('\n').forEach(ln => ln.replace(/#.*$|\/\/.*$/, '').split(';').forEach(st => {
+      const d = /^\s*(?:scalar|vector|complex|matrix)\s+(.*)$/i.exec(st);
+      if (d) { d[1].split(',').forEach(q => { const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)/u.exec(q); if (m) fieldNames.add(m[1]); }); return; }
+      const m = idRe.exec(st);
+      if (m && !/^(grid|boundary|solid|domain|region|init)$/.test(m[1])) fieldNames.add(m[1]);
+    }));
+    String(T.params || '').split('\n').forEach(ln => { const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*=/u.exec(ln.replace(/#.*$|\/\/.*$/, '')); if (m && !fieldNames.has(m[1])) constNames.add(m[1]); });
+    String(T.eq || '').split('\n').forEach(ln => { const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)'*\s*=/u.exec(ln.replace(/#.*$|\/\/.*$/, '')); if (m && !fieldNames.has(m[1]) && m[1] !== 'x' && m[1] !== 'y') constNames.add(m[1]); });
+    fieldNames.delete('x'); fieldNames.delete('y');
+    const helperMap = new Map();   // text of a helper's formula -> its name, so the same expression is never computed twice
+    realAux = src => {
+      const key = dNorm(src);
+      if (/^[\p{L}_][\p{L}\p{N}_]*'*$/u.test(key)) return key;
+      let nm = helperMap.get(key) || auxMap.get(key);
+      if (!nm) { nm = '_d' + (auxMap.size + 1); auxMap.set(key, nm); auxQ.push(nm + ' = ' + src); }
+      return nm;
+    };
+    ctx.noteHelper = (name, rhs) => { const k = dNorm(rhs); if (!helperMap.has(k)) helperMap.set(k, name); };
+    ctx.aux = () => '_d0';   // while the types of the names are worked out nothing is created
+    ctx.dA = { fields: fieldNames, consts: constNames, aux: src => ctx.aux(src) };
+  }
   const add = (k, line, msg) => errs.push({ k, line, msg });
   {
     // i and j are the imaginary unit unless the model defines a variable, field or function argument with that name
     const defined = new Set();
     for (const k of ['params', 'ic', 'eq', 'fields', 'funcs']) for (const L of cleanLines(T[k] || '')) {
-      if (/^(scalar|vector|complex)\b/i.test(L.s)) { for (const m of L.s.matchAll(RE_VID)) defined.add(m[0]); continue; }
+      if (/^(scalar|vector|complex|matrix)\b/i.test(L.s)) { for (const m of L.s.matchAll(RE_VID)) defined.add(m[0]); continue; }
       if (/^(solid|domain)\b/i.test(L.s)) continue;
       const q = L.s.indexOf('=');
       if (q < 0 || /^stop\s*:/i.test(L.s)) continue;
@@ -1544,8 +1978,12 @@ function expandAll(T) {
     }
   }
   for (const L of cleanLines(T.fields || '')) {
-    const m = /^(scalar|vector|complex)\b\s*(.*)$/i.exec(L.s);
+    const m = /^(scalar|vector|complex|matrix)\b\s*(.*)$/i.exec(L.s);
     if (!m) continue;
+    if (m[1].toLowerCase() === 'matrix') {
+      for (const item of splitTop(m[2])) { const mm = RE_FDECL.exec(item.trim()); if (!mm) continue; const n = mm[2] ? +mm[2] : 3; if (n >= 2 && n <= 3) { vecs.set(mm[1], n * n); MATS.set(mm[1], [n, n]); } }
+      continue;
+    }
     if (m[1].toLowerCase() === 'complex') { for (const item of splitTop(m[2])) { const mm = RE_FDECL.exec(item.trim()); if (mm) ctx.cxs.add(mm[1]); } continue; }
     if (m[1].toLowerCase() !== 'vector') continue;
     for (const item of splitTop(m[2])) {
@@ -1575,7 +2013,7 @@ function expandAll(T) {
       if (!lh || vecs.has(lh.base) || ctx.cxs.has(lh.base)) continue;
       const rhs = L.s.slice(q + 1).trim();
       if (!needsV(rhs, ctx)) continue;
-      try { const v = vparse(rhs, ctx); if (v.cx) { ctx.cxs.add(lh.base); changed = true; } else if (v.n > 1) { vecs.set(lh.base, v.n); changed = true; } } catch (e) { /* reported later */ }
+      try { const v = vparse(rhs, ctx); if (v.cx) { ctx.cxs.add(lh.base); changed = true; } else if (v.n > 1) { vecs.set(lh.base, v.n); if (v.shape) MATS.set(lh.base, v.shape); changed = true; } } catch (e) { /* reported later */ }
     }
     if (!changed) break;
   }
@@ -1585,6 +2023,7 @@ function expandAll(T) {
     if (v.n !== 1) throw new Error((what ? "'" + what + "' is a single number but the" : 'The') + ' value has ' + v.n + ' components');
     return v.c[0].s;
   };
+  const auxLate = [];
   const zero = n => ({ n, c: Array.from({ length: n }, () => ({ s: '0', p: 5 })) });
   const run = (kind, text, fn, whole) => {
     const out = [];
@@ -1595,6 +2034,8 @@ function expandAll(T) {
         part = part.trim();
         if (!part) continue;
         try { res.push(...fn(part)); } catch (e) { add(kind, i + 1, e.message); }
+        if (kind === 'fields' && ctx.noteHelper && realAux === ctx.aux) res.forEach(it => { const hm = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+)$/u.exec(it); if (hm && !/^(init|grid|boundary|solid|domain)$/.test(hm[1])) ctx.noteHelper(hm[1], hm[2]); });
+        if (auxQ.length) { const pre = auxQ.splice(0); if (kind === 'fields') { res.unshift(...pre); } else auxLate.push(...pre); }
       }
       out.push(res.join('; '));
     });
@@ -1611,6 +2052,7 @@ function expandAll(T) {
     if (isC && !v.cx && v.n === 1) v = cxPromote(v);
     if (isC !== !!v.cx) throw new Error("'" + lhs + "' is " + (isC ? 'complex' : 'a vector') + ' but the right side is ' + (v.cx ? 'complex' : 'a vector'));
     if (v.n !== n) throw new Error("'" + lhs + "' has " + n + ' components but the right side has ' + v.n);
+    { const sh = MATS.get(lh.base); if (sh && !RE_ZERO.test(rhs) && (!v.shape || v.shape[0] !== sh[0] || v.shape[1] !== sh[1])) throw new Error("'" + lhs + "' is a " + sh[0] + 'x' + sh[1] + ' matrix but the right side is not'); if (!sh && v.shape) throw new Error("'" + lhs + "' is a vector but the right side is a matrix"); }
     return v.c.map((c, i) => lh.mk(i, n) + ' = ' + c.s);
   };
   const funcLine = part => {
@@ -1667,10 +2109,10 @@ function expandAll(T) {
         return;
       }
       if (vecs.has(base)) {
-        const n = vecs.get(base);
+        const n = vecs.get(base), msh = MATS.get(base);
         if (comp) {
-          const i = VCOMP.indexOf(comp.toLowerCase());
-          if (i < 0 || i >= n) throw new Error("'" + nm + "' has no ." + comp);
+          const cl = comp.toLowerCase(), i = msh ? (cl.length === 2 ? VCOMP.indexOf(cl[0]) * msh[1] + VCOMP.indexOf(cl[1]) : -1) : VCOMP.indexOf(cl);
+          if (i < 0 || i >= n || (msh && (VCOMP.indexOf(cl[0]) >= msh[0] || VCOMP.indexOf(cl[1]) >= msh[1]))) throw new Error("'" + nm + "' has no ." + comp);
           stmts.push('set ' + vcomp(base, i, n) + prim + ' to ' + vscal(rhs)); return;
         }
         const v = RE_ZERO.test(rhs) ? zero(n) : vparse(rhs, ctx);
@@ -1684,13 +2126,19 @@ function expandAll(T) {
     return [(m ? pre + (head ? ' ' + head : '') + ': ' : '') + stmts.join('; ')];
   };
   const fieldLine = part => {
-    let m = /^(scalar|vector|complex)\b\s*(.*)$/i.exec(part);
+    let m = /^(scalar|vector|complex|matrix)\b\s*(.*)$/i.exec(part);
     if (m) {
-      const out = [], isVec = m[1].toLowerCase() === 'vector', isCx = m[1].toLowerCase() === 'complex';
+      const out = [], isMat = m[1].toLowerCase() === 'matrix', isVec = m[1].toLowerCase() === 'vector', isCx = m[1].toLowerCase() === 'complex';
       splitTop(m[2]).forEach(item => {
         const mm = RE_FDECL.exec(item.trim());
         if (!mm) throw new Error("Cannot read '" + item + "'. Write scalar u, v, complex psi or vector E, B");
         if (isCx) { out.push(vcomp(mm[1], 0, 2, true), vcomp(mm[1], 1, 2, true)); return; }
+        if (isMat) {
+          const k = mm[2] ? +mm[2] : 3;
+          if (k < 2 || k > 3) throw new Error('A matrix field is 2x2 or 3x3: matrix S[2] or matrix S[3]');
+          for (let i = 0; i < k * k; i++) out.push(vcomp(mm[1], i, k * k));
+          return;
+        }
         const n = isVec ? (mm[2] ? +mm[2] : 3) : 1;
         if (n < 1 || n > 3) throw new Error('A vector field has 2 or 3 components');
         if (n > 1) for (let i = 0; i < n; i++) out.push(vcomp(mm[1], i, n)); else out.push(mm[1]);
@@ -1702,6 +2150,7 @@ function expandAll(T) {
     if (m) return assign(m[1]).map(x => 'init ' + x);
     return assign(part);
   };
+  if (realAux) ctx.aux = realAux;
   const T2 = Object.assign({}, T);
   T2.fields = run('fields', T.fields, fieldLine);
   T2.funcs = run('funcs', T.funcs, funcLine);
@@ -1710,6 +2159,7 @@ function expandAll(T) {
   T2.eq = run('eq', T.eq, assign);
   T2.draw = run('draw', T.draw, drawLine);
   T2.acts = run('acts', T.acts, actLine, true);
+  if (auxLate.length) T2.fields = (T2.fields ? T2.fields + '\n' : '') + auxLate.join('; ');
   return { T: T2, errs, vecs, cxs: ctx.cxs, imag: ctx.imag, map: PM };
 }
 
@@ -3402,6 +3852,156 @@ const PRESET_JSON = [
     }
   },
   {
+    "id": "matrix-oscillators",
+    "name": "Linear algebra: two coupled oscillators with a stiffness matrix",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [
+      "# the whole system is one matrix equation: u'' = -K u - c u'",
+      "u'' = -K*u - c*u'",
+      "E = 0.5*dot(u', u') + 0.5*dot(u, K*u)",
+      "detK = det(K)",
+      "trK = trace(K)"
+    ],
+    "functions": [],
+    "parameters": [
+      "K = [[3, -1], [-1, 3]]",
+      "c = 0.03"
+    ],
+    "initial": [
+      "u = (1, 0)",
+      "u' = (0, 0)"
+    ],
+    "draw": [
+      "m1: u.x - 1, 0",
+      "m2: u.y + 1, 0",
+      "spring: u.x - 1, 0, u.y + 1, 0"
+    ],
+    "actions": [],
+    "fields": [],
+    "settings": { "dt": 0.005, "speed": 1, "window": 30, "trail": 0, "joinPoints": false, "show": ["u_x", "u_y", "E"], "phase": ["u_x", "u_y"] }
+  },
+  {
+    "id": "elastic-waves",
+    "name": "Elasticity: waves in a solid (stress matrix, div of a matrix)",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [],
+    "functions": [],
+    "parameters": [
+      "lam = 1",
+      "mu = 1"
+    ],
+    "initial": [],
+    "draw": [],
+    "actions": [],
+    "fields": [
+      "grid 100 x 100 on -5..5, -5..5",
+      "boundary absorb 10 6",
+      "vector u[2]",
+      "# displacement u, strain eps = sym(grad u), stress sigma = lam tr(eps) I + 2 mu eps",
+      "init u = 0.4*(x, y)*exp(-(x^2 + y^2))",
+      "eps = sym(grad(u))",
+      "sigma = lam*trace(eps)*eye(2) + 2*mu*eps",
+      "u'' = div(sigma)",
+      "divu = trace(eps)",
+      "rotu = curl(u)"
+    ],
+    "settings": {
+      "dt": 0.01,
+      "speed": 1,
+      "window": 0,
+      "trail": 0,
+      "joinPoints": false,
+      "fieldView": { "show": "divu", "arrows": false, "range": 0 }
+    }
+  },
+  {
+    "app": "ode-sandbox",
+    "version": 1,
+    "name": "Compressible Navier–Stokes: pressure step in a gas (fixed)",
+    "equations": [],
+    "functions": [],
+    "parameters": [
+      "mu = 1.82e-5       # dynamic viscosity",
+      "lambda = 1.1e-5    # second viscosity",
+      "R_s = 287.05       # specific gas constant",
+      "k = 0.026          # thermal conductivity",
+      "c_v = 717.58",
+      "T0 = 300           # starting temperature",
+      "",
+      "# central differences cannot handle steep fronts without a little smoothing:",
+      "Dn = 8             # numerical diffusion (m^2/s) added to rho, u and xi; lower it for sharper fronts"
+    ],
+    "initial": [],
+    "draw": [],
+    "actions": [],
+    "fields": [
+      "grid 100 x 100 on -10..10, -10..10",
+      "boundary reflect",
+      "",
+      "# conserved quantities: density rho, velocity u, total energy per volume xi",
+      "scalar rho ; init rho = ifelse(x > 0, 1.22, 1.22 - 0.1*x)",
+      "vector u[2] ; init u = 0",
+      "scalar xi ; init xi = rho*c_v*T0 + 0.5*rho*dot(u, u)",
+      "",
+      "# temperature, pressure and viscous stress",
+      "T = (xi - 0.5*rho*dot(u, u))/(rho*c_v)",
+      "p = rho*R_s*T",
+      "tau = [[2*mu*Dx(u_x) + lambda*div(u), mu*(Dy(u_x) + Dx(u_y))], [mu*(Dy(u_x) + Dx(u_y)), 2*mu*Dy(u_y) + lambda*div(u)]]",
+      "",
+      "rho' = -div(rho*u) + Dn*lap(rho)",
+      "u' = -adv(u, u) - grad(p)/rho + div(tau)/rho + Dn*lap(u)",
+      "xi' = -div(u*(xi + p)) + div(tau*u) + div(k*grad(T)) + Dn*lap(xi)"
+    ],
+    "settings": {
+      "dt": 0.0001,
+      "speed": 1,
+      "window": 0.1,
+      "trail": 1.5,
+      "joinPoints": true,
+      "view": "auto",
+      "cameraBox": null,
+      "fieldView": {
+        "show": "p",
+        "vectors": [
+          "u"
+        ],
+        "contours": [],
+        "points": [],
+        "arrows": true,
+        "range": 0
+      },
+      "section": {
+        "show": "rho",
+        "mode": "x",
+        "pos": 0,
+        "line": [
+          -10,
+          0,
+          10,
+          0
+        ],
+        "off": {}
+      },
+      "show": [],
+      "phase": [
+        "",
+        "t"
+      ],
+      "fields": {},
+      "typeset": {
+        "derivatives": "lei",
+        "vec": "bold",
+        "norm": "dbl",
+        "pd": "frac",
+        "lap": "nabla",
+        "hidden": []
+      }
+    },
+    "id": "compressible-navier-stokes"
+  },
+  {
     "id": "double-slit-electrons",
     "name": "Quantum mechanics: electrons hitting a screen one by one (double slit)",
     "app": "ode-sandbox",
@@ -3776,7 +4376,8 @@ function nameTex(n, nb) {
   if (u > 0 && u < n.length - 1) { base = n.slice(0, u); sub = n.slice(u + 1); }
   else { const m = /^(\D+?)(\d+)$/u.exec(n); if (m) { base = m[1]; sub = m[2]; } }
   let b = has(GREEK, base) ? GREEK[base] : (lenOf(base) === 1 && base !== '_' ? base : '\\mathit{' + escU(base) + '}');
-  if (!nb && TEXVEC.has(n)) b = TEXO.vec === 'bold' ? (b.startsWith('\\mathit{') ? '\\mathbf{' + b.slice(8) : b.startsWith('\\') ? '\\vec{' + b + '}' : '\\mathbf{' + b + '}') : '\\vec{' + b + '}';
+  if (!nb && MATS.has(n)) b = b.startsWith('\\mathit{') ? '\\mathbf{' + b.slice(8) : '\\mathbf{' + b + '}';
+  else if (!nb && TEXVEC.has(n)) b = TEXO.vec === 'bold' ? (b.startsWith('\\mathit{') ? '\\mathbf{' + b.slice(8) : b.startsWith('\\') ? '\\vec{' + b + '}' : '\\mathbf{' + b + '}') : '\\vec{' + b + '}';
   if (!sub) return b;
   const s = has(GREEK, sub) ? GREEK[sub] : (/^\d+$/.test(sub) || lenOf(sub) === 1 ? sub : '\\mathrm{' + escU(sub) + '}');
   return b + '_{' + s + '}';
@@ -3800,7 +4401,7 @@ function numTex(s) {
 }
 
 function parseAst(src) {
-  const toks = tokenize(src.replace(/([\p{L}\p{N}_]+'*)\.(x|y|z|re|im)(?![\p{L}\p{N}_])/gu, '__comp($1, $2)'));
+  const toks = tokenize(src.replace(/([\p{L}\p{N}_]+'*)\.([xyz]{1,2}|re|im)(?![\p{L}\p{N}_])/gu, '__comp($1, $2)').replace(/\[/g, '__br(').replace(/\]/g, ')'));
   if (!toks.length) throw new Error('Empty expression');
   let p = 0;
   const isOp = v => p < toks.length && toks[p].t === 'op' && toks[p].v === v;
@@ -3843,6 +4444,11 @@ function parseAst(src) {
         if (!isOp(')')) { args.push(cmp()); while (isOp(',')) { p++; args.push(cmp()); } }
         need(')');
         if (tk.v === '__comp' && args.length === 2) return { k: 'comp', e: args[0], c: args[1].name };
+        if (tk.v === '__br') {
+          const row = a => (a.k === 'vec' ? a.c : a.k === 'call' && a.f === '__br' ? a.args : null);
+          if (args.length >= 2 && args.every(a => row(a))) return { k: 'mat', rows: args.map(row) };
+          return args.length === 1 ? args[0] : { k: 'vec', c: args };
+        }
         if (tk.v === 'D' && args.length === 2 && args[1].k === 'id') return { k: 'D', e: args[0], v: args[1] };
         if (tk.v === 'integral' && (args.length === 4 || args.length === 5) && args[1].k === 'id') return { k: 'int', e: args[0], v: args[1], a: args[2], b: args[3] };
         if (/^D(x|y|xx|yy|xy)$/.test(tk.v) && args.length === 1) return { k: 'pd', e: args[0], v: tk.v.slice(1) };
@@ -3864,11 +4470,11 @@ function parseAst(src) {
 
 function isV(n) {
   switch (n.k) {
-    case 'vec': return true;
+    case 'vec': case 'mat': return true;
     case 'id': return TEXVEC.has(n.name.replace(/'+$/, ''));
     case 'neg': return isV(n.a);
     case 'bin': return n.op === '+' || n.op === '-' || n.op === '*' ? isV(n.a) || isV(n.b) : n.op === '/' ? isV(n.a) : false;
-    case 'call': return VEC_FNS.has(n.f) || (n.user && TEXVEC.has(n.f)) || (n.f === 'ifelse' && n.args.length > 1 && isV(n.args[1])) || (n.f === 'sample' && isV(n.args[0]));
+    case 'call': return VEC_FNS.has(n.f) || (n.user && TEXVEC.has(n.f)) || (n.f === 'ifelse' && n.args.length > 1 && isV(n.args[1])) || (n.f === 'sample' && isV(n.args[0])) || (n.f === 'adv' && isV(n.args[1]));
     case 'D': case 'pd': return isV(n.e);
   }
   return false;
@@ -3908,6 +4514,16 @@ function callTex(n, lei) {
       default: return { s: normTex(A[0].s), p: 5 };
     }
   }
+  if (nA === 2 && f === 'adv') return { s: '\\left(' + A[0].s + ' \\cdot \\nabla\\right)' + w5(1), p: 4 };
+  if (nA === 1 && (f === 'transpose' || f === 'inv')) return { s: w5(0) + (f === 'inv' ? '^{-1}' : '^{\\mathsf{T}}'), p: 4 };
+  if (nA === 1 && (f === 'det' || f === 'trace' || f === 'sym' || f === 'skew' || f === 'dev')) return { s: (f === 'det' ? '\\det\\,' : '\\operatorname{' + (f === 'trace' ? 'tr' : f) + '}\\,') + w5(0), p: 4 };
+  if (nA === 1 && f === 'eye') return { s: '\\mathbf{I}_{' + A[0].s + '}', p: 5 };
+  if (nA === 1 && f === 'hess') return { s: '\\nabla\\nabla\\,' + w5(0), p: 4 };
+  if (nA === 2 && f === 'outer') return { s: wrapP(A[0], 2) + ' \\otimes ' + wrapP(A[1], 2), p: 2 };
+  if (nA === 2 && f === 'ddot') return { s: wrapP(A[0], 2) + ' : ' + wrapP(A[1], 2), p: 2 };
+  if (f === 'diag') return { s: '\\operatorname{diag}' + paren(list), p: 5 };
+  if (nA === 2 && (f === 'row' || f === 'col')) return { s: '\\operatorname{' + f + '}_{' + A[1].s + '}\\,' + w5(0), p: 4 };
+  if (f === 'mat' && nA >= 2) return { s: '\\begin{pmatrix}' + n.args.map(a => (a.k === 'vec' ? a.c : [a]).map(c => texOf(c, lei).s).join(' & ')).join(' \\\\ ') + '\\end{pmatrix}', p: 5 };
   if (nA === 1 && (f === 're' || f === 'im' || f === 'arg')) return { s: f === 'arg' ? '\\arg' + paren(A[0].s) : '\\operatorname{' + (f === 're' ? 'Re' : 'Im') + '}' + paren(A[0].s), p: 4 };
   if (nA === 1 && f === 'conj') return { s: '\\overline{' + A[0].s + '}', p: 5 };
   if (nA === 2 && f === 'polar') return { s: wrapP(A[0], 2) + '\\,e^{\\mathrm{i}' + wrapP(A[1], 4) + '}', p: 2.5 };
@@ -3950,6 +4566,7 @@ function texOf(n, lei) {
       return pdTex(texOf(n.e, lei), n.v[0], n.v.length);
     }
     case 'vec': return { s: '\\begin{pmatrix}' + n.c.map(c => texOf(c, lei).s).join(' \\\\ ') + '\\end{pmatrix}', p: 5 };
+    case 'mat': return { s: '\\begin{pmatrix}' + n.rows.map(r => r.map(c => texOf(c, lei).s).join(' & ')).join(' \\\\ ') + '\\end{pmatrix}', p: 5 };
     case 'comp': {
       const b = n.e.k === 'id' ? idTex(n.e.name, lei, true) : texOf(n.e, lei);
       if (n.c === 're' || n.c === 'im') return { s: '\\operatorname{' + (n.c === 're' ? 'Re' : 'Im') + '}' + paren(b.s), p: 4 };
@@ -5165,11 +5782,19 @@ function exportCsv() {
 }
 // ----- recording: real time (what you see, as it happens) or virtual time (one frame every 1/fps of t, so the video clock is t) -----
 const REC = new Map();           // canvas id -> recorder, so every graph records on its own
-const recMode = $('recMode'), recFps = $('recFps'), recStamp = $('recStamp');
+const recMode = $('recMode'), recFps = $('recFps'), recStamp = $('recStamp'), recScale = $('recScale');
+const recScaleVal = () => { const v = +recScale.value; return v > 0 && Number.isFinite(v) ? v : 1; };
 const recSrc = id => $(id);
+recMode.addEventListener('change', () => { recScale.disabled = recMode.value !== 'virtual'; });
+recScale.disabled = recMode.value !== 'virtual';
 const recFpsVal = () => Math.max(1, Math.min(60, Math.round(+recFps.value) || 30));
 function recBtnFor(id) { return id === 'scene' ? els.recBtn : document.querySelector('[data-rec="' + id + '"]'); }
-function recLabel(id) { const b = recBtnFor(id); if (!b) return; const on = REC.has(id); b.textContent = on ? 'Stop' + (id === 'scene' ? ' recording' : ' rec') : (id === 'scene' ? 'Record' : 'Rec'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function recLabel(id) {
+  const b = recBtnFor(id), on = REC.has(id);
+  if (b && id !== 'scene') { b.textContent = on ? 'Stop rec' : 'Rec'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  els.recBtn.textContent = REC.size ? 'Stop recording' + (REC.size > 1 ? ' (' + REC.size + ')' : '') : 'Record' + (recSel.size > 1 ? ' (' + [...recSel].filter(q => $(q) && $(q).offsetParent !== null).length + ')' : '');
+  els.recBtn.setAttribute('aria-pressed', REC.size ? 'true' : 'false');
+}
 // -- minimal WebM writer --
 const EB = {
   num(v, n) { const a = new Uint8Array(n); for (let i = n - 1; i >= 0; i--) { a[i] = v % 256; v = Math.floor(v / 256); } return a; },
@@ -5220,13 +5845,14 @@ async function recStart(id) {
     if (!mt) { els.tsNote.textContent = 'This browser cannot record video.'; return; }
     const stream = cv.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 6e6 }), parts = [], t0 = performance.now();
     rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
-    rec.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      const secs = ((performance.now() - t0) / 1000).toFixed(1), r = REC.get(id);
-      REC.delete(id); recLabel(id);
-      if (parts.length) els.tsNote.textContent = (await saveTextFile(baseName() + label + '.webm', new Blob(parts, { type: 'video/webm' }))) + ' (' + secs + ' s, real time)';
-    };
-    rec.start(500); REC.set(id, { virtual: false, rec }); recLabel(id); dirty = true;
+    const done = new Promise(res => {
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        res(parts.length ? { tag: label.replace(/^-/, '') || 'scene', name: baseName() + label + '.webm', blob: new Blob(parts, { type: 'video/webm' }), info: secs + ' s, real time' } : null);
+      };
+    });
+    rec.start(500); REC.set(id, { virtual: false, rec, done }); recLabel(id); dirty = true;
     return;
   }
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') { els.tsNote.textContent = 'Virtual-time recording needs WebCodecs, which this browser does not have. Use real time instead.'; return; }
@@ -5238,7 +5864,7 @@ async function recStart(id) {
   }
   if (!cfg) { els.tsNote.textContent = 'No supported video codec for virtual-time recording in this browser.'; return; }
   const off = document.createElement('canvas'); off.width = W; off.height = H;
-  const r = { virtual: true, fps, W, H, codec, chunks: [], k: 0, t0: sim ? sim.t : 0, err: null, off, label, stamp: recStamp.checked };
+  const r = { virtual: true, fps, sc: recScaleVal(), W, H, codec, chunks: [], k: 0, t0: sim ? sim.t : 0, err: null, off, label, stamp: recStamp.checked };
   r.enc = new VideoEncoder({ output: (ch) => { const d = new Uint8Array(ch.byteLength); ch.copyTo(d); r.chunks.push({ ts: ch.timestamp, key: ch.type === 'key', data: d }); }, error: e => { r.err = e; } });
   r.enc.configure(cfg);
   REC.set(id, r); recLabel(id);
@@ -5260,15 +5886,56 @@ function recCapture(id) {
   r.enc.encode(vf, { keyFrame: r.k % 30 === 0 });
   vf.close(); r.k++;
 }
-async function recStop(id) {
+// stops one recorder and resolves { name, blob, info } (or null when nothing was recorded)
+async function recCollect(id) {
   const r = REC.get(id);
-  if (!r) return;
-  if (!r.virtual) { r.rec.stop(); return; }
-  REC.delete(id); recLabel(id);
+  if (!r) return null;
+  REC.delete(id);
+  if (!r.virtual) { r.rec.stop(); const out = await r.done; recLabel(id); return out; }
+  recLabel(id);
   try { await r.enc.flush(); r.enc.close(); } catch (e) { r.err = r.err || e; }
-  if (r.err || !r.chunks.length) { els.tsNote.textContent = 'The recording failed' + (r.err ? ': ' + r.err.message : '.'); return; }
-  const blob = webmFile(r.chunks, r.W, r.H, r.fps, r.codec);
-  els.tsNote.textContent = (await saveTextFile(baseName() + r.label + '-virtual.webm', blob)) + ' (' + (r.k / r.fps).toFixed(2) + ' s of video = ' + (r.k / r.fps).toFixed(2) + ' ' + (model ? model.ind : 't') + ' units, ' + r.k + ' frames)';
+  if (r.err || !r.chunks.length) { els.tsNote.textContent = 'The recording failed' + (r.err ? ': ' + r.err.message : '.'); return null; }
+  const secs = (r.k / r.fps).toFixed(2), tu = (r.k * r.sc / r.fps).toFixed(2);
+  return { tag: r.label.replace(/^-/, '') || 'scene', name: baseName() + r.label + '-virtual.webm', blob: webmFile(r.chunks, r.W, r.H, r.fps, r.codec), info: secs + ' s of video = ' + tu + ' ' + (model ? model.ind : 't') + ' units' + (r.sc !== 1 ? ' (' + r.sc + 'x speed)' : '') + ', ' + r.k + ' frames' };
+}
+// a minimal zip writer (no compression) so several videos arrive as one download
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC_T[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  files.forEach(f => {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, 0, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(14, 0x21, true);
+    c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data); central.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + f.data.length;
+  });
+  const cl = central.reduce((n, a) => n + a.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+async function recStop(id) {
+  const out = await recCollect(id);
+  if (out) els.tsNote.textContent = (await saveTextFile(out.name, out.blob)) + ' (' + out.info + ')';
+}
+// the checkmarked windows are recorded together, and stopped together into one zip
+const recSel = new Set(['scene']);
+async function recAll() {
+  if (REC.size) {
+    const ids = [...REC.keys()], outs = (await Promise.all(ids.map(recCollect))).filter(Boolean);
+    if (!outs.length) return;
+    if (outs.length === 1) { els.tsNote.textContent = (await saveTextFile(outs[0].name, outs[0].blob)) + ' (' + outs[0].info + ')'; return; }
+    const files = await Promise.all(outs.map(async o => ({ name: o.name, data: new Uint8Array(await o.blob.arrayBuffer()) })));
+    els.tsNote.textContent = (await saveTextFile(baseName() + '-recordings.zip', zipStore(files))) + ' (' + outs.length + ' videos: ' + outs.map(o => o.tag).join(', ') + ')';
+    return;
+  }
+  const ids = [...recSel].filter(id => { const c = recSrc(id); return c && c.width && c.offsetParent !== null; });
+  if (!ids.length) { els.tsNote.textContent = 'Tick at least one visible window to record.'; return; }
+  for (const id of ids) await recStart(id);
+  if (REC.size > 1) els.tsNote.textContent = 'Recording ' + REC.size + ' windows' + (recMode.value === 'virtual' ? ' in virtual time.' : '.');
 }
 const recVirtualActive = () => { for (const r of REC.values()) if (r.virtual) return true; return false; };
 // advance the simulation so that every virtual recorder gets a frame at each multiple of 1/fps of t
@@ -5276,15 +5943,15 @@ function advanceVirtual(n) {
   let left = n, guard = 0;
   while (left > 0 && ++guard < 4000) {
     let next = Infinity;
-    REC.forEach(r => { if (!r.virtual) return; if (sim.t < r.t0 + (r.k - 1) / r.fps - 1e-9) r.t0 = sim.t - (r.k - 1) / r.fps; next = Math.min(next, r.t0 + r.k / r.fps); });
+    REC.forEach(r => { if (!r.virtual) return; if (sim.t < r.t0 + (r.k - 1) * r.sc / r.fps - 1e-9) r.t0 = sim.t - (r.k - 1) * r.sc / r.fps; next = Math.min(next, r.t0 + r.k * r.sc / r.fps); });
     const want = Math.ceil((next - sim.t) / dt - 1e-9), k = Math.max(0, Math.min(left, want));
     if (k > 0) { advance(k); left -= k; }
     if (stopped) break;
     let due = false;
-    REC.forEach(r => { if (r.virtual && sim.t >= r.t0 + r.k / r.fps - 1e-9) due = true; });
+    REC.forEach(r => { if (r.virtual && sim.t >= r.t0 + r.k * r.sc / r.fps - 1e-9) due = true; });
     if (due) {
       render();
-      REC.forEach((r, id) => { let c = 0; while (r.virtual && sim.t >= r.t0 + r.k / r.fps - 1e-9 && c++ < 4) { if (r.enc.encodeQueueSize > 12) break; recCapture(id); if (c === 1) r.t0 = r.t0; } });
+      REC.forEach((r, id) => { let c = 0; while (r.virtual && sim.t >= r.t0 + r.k * r.sc / r.fps - 1e-9 && c++ < 4) { if (r.enc.encodeQueueSize > 12) break; recCapture(id); if (c === 1) r.t0 = r.t0; } });
       let busy = false; REC.forEach(r => { if (r.virtual && r.enc.encodeQueueSize > 12) busy = true; });
       if (busy) break;
     } else if (k === 0) break;
@@ -5300,7 +5967,20 @@ function recButtons() {
     b.addEventListener('click', () => toggleRecord(id)); ax.appendChild(b);
   });
 }
+function recBoxes() {
+  [['scene', 'Scene'], ['ts', 'Time series'], ['phase', 'Phase portrait'], ['dataCv', 'Data'], ['sec', 'Field section']].forEach(([id, label]) => {
+    const host = id === 'scene' ? els.recBtn.parentNode : $(id).closest('.card').querySelector('.axes');
+    if (!host || host.querySelector('[data-recsel="' + id + '"]')) return;
+    const l = document.createElement('label'); l.className = 'recsel'; l.title = 'Include the ' + label.toLowerCase() + ' when you press Record';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.recsel = id; c.checked = recSel.has(id);
+    c.addEventListener('change', () => { if (c.checked) recSel.add(id); else recSel.delete(id); recLabel('scene'); });
+    l.append(c, document.createTextNode(id === 'scene' ? ' scene' : ' record'));
+    if (id === 'scene') els.recBtn.after(l); else host.appendChild(l);
+  });
+  recLabel('scene');
+}
 recButtons();
+recBoxes();
 // parameter sweep: reruns the model for each value, measures one series, plots the result
 const sw = { el: $('swModal'), par: $('swPar'), from: $('swFrom'), to: $('swTo'), n: $('swN'), dur: $('swDur'), ser: $('swSer'), stat: $('swStat'), run: $('swRun'), csv: $('swCsv'), close: $('swClose'), msg: $('swMsg'), cv: $('swCv'), res: null, stop: false, busy: false };
 function swOpen() {
@@ -5388,9 +6068,60 @@ sw.csv.addEventListener('click', async () => {
 window.addEventListener('resize', () => { if (!sw.el.hidden) swDraw(); });
 els.tsCsv.addEventListener('click', exportCsv);
 els.tsSweep.addEventListener('click', swOpen);
-els.recBtn.addEventListener('click', () => toggleRecord('scene'));
+els.recBtn.addEventListener('click', recAll);
 els.tsSpec.addEventListener('change', () => { specCache.key = ''; els.tsNote.textContent = ''; dirty = true; });
 
+// ----- help pop-up: topics on the left, search at the top -----
+const hp = { modal: $('helpModal'), nav: $('helpNav'), body: $('helpBody'), search: $('helpSearch'), none: $('helpNone') };
+const hpTopics = () => [...hp.body.querySelectorAll('.topic')];
+function helpShow(id) {
+  hpTopics().forEach(t => { t.hidden = t.id !== 'h-' + id; });
+  hp.nav.querySelectorAll('.hlink').forEach(b => b.setAttribute('aria-current', b.dataset.t === id ? 'true' : 'false'));
+  hp.body.scrollTop = 0;
+  try { localStorage.setItem('ode-help-topic', id); } catch (e) { /* the topic is simply not remembered */ }
+}
+function helpMarks(root, q) {
+  root.querySelectorAll('mark').forEach(m => { m.replaceWith(document.createTextNode(m.textContent)); });
+  root.normalize();
+  if (!q) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.toLowerCase().includes(q)) hits.push(n);
+  hits.slice(0, 200).forEach(n => {
+    const i = n.nodeValue.toLowerCase().indexOf(q), mk = document.createElement('mark');
+    const mid = n.splitText(i); mid.splitText(q.length); mk.textContent = mid.nodeValue; mid.replaceWith(mk);
+  });
+}
+function helpSearch() {
+  const q = hp.search.value.trim().toLowerCase();
+  let first = null;
+  hpTopics().forEach(t => {
+    const hit = !q || t.textContent.toLowerCase().includes(q), b = hp.nav.querySelector('[data-t="' + t.id.slice(2) + '"]');
+    b.classList.toggle('dim', !hit);
+    if (hit && !first) first = t.id.slice(2);
+    helpMarks(t, hit ? q : '');
+  });
+  hp.none.hidden = !q || !!first;
+  if (q && first) {
+    const cur = hpTopics().find(t => !t.hidden);
+    if (!cur || hp.nav.querySelector('[data-t="' + cur.id.slice(2) + '"]').classList.contains('dim')) helpShow(first);
+  }
+}
+function openHelp(on, topic) {
+  hp.modal.hidden = !on;
+  if (!on) return;
+  let id = topic;
+  if (!id) { try { id = localStorage.getItem('ode-help-topic'); } catch (e) { id = null; } }
+  if (!id || !$('h-' + id)) id = 'overview';
+  helpShow(id);
+  hp.search.focus();
+}
+hp.nav.addEventListener('click', e => { const b = e.target.closest('.hlink'); if (b) helpShow(b.dataset.t); });
+hp.search.addEventListener('input', helpSearch);
+$('helpBtn').addEventListener('click', () => openHelp(true));
+$('helpBtn2').addEventListener('click', () => openHelp(true));
+$('helpClose').addEventListener('click', () => openHelp(false));
+hp.modal.addEventListener('mousedown', e => { if (e.target === hp.modal) openHelp(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !hp.modal.hidden) openHelp(false); });
 // ----- colours of everything in the scene (saved with the system) -----
 let colorOv = {};
 const cc = (key, def) => colorOv[key] || def;
@@ -5429,7 +6160,7 @@ $('colBtn').addEventListener('click', () => { if (!model) return; colBuild(); co
 $('colClose').addEventListener('click', () => { colModal.hidden = true; });
 $('colAll').addEventListener('click', () => { colorOv = {}; colBuild(); dirty = true; });
 // ----- data lists: a card with points, a histogram or a density map -----
-const dEl = { card: $('dataCard'), list: $('dList'), view: $('dView'), comp: $('dComp'), compL: $('dCompL'), comp2: $('dComp2'), bins: $('dBins'), scene: $('dScene'), clear: $('dClear'), csv: $('dCsv'), cv: $('dataCv'), note: $('dNote') };
+const dEl = { card: $('dataCard'), list: $('dList'), view: $('dView'), comp: $('dComp'), compL: $('dCompL'), comp2: $('dComp2'), bins: $('dBins'), smooth: $('dSmooth'), smoothL: $('dSmoothL'), scene: $('dScene'), clear: $('dClear'), csv: $('dCsv'), cv: $('dataCv'), note: $('dNote') };
 let dKey = '';
 function dataBuild() {
   const names = [...DATA.lists.keys()];
@@ -5450,7 +6181,9 @@ function dataComps() {
   });
   const v = dEl.view.value;
   dEl.comp2.parentNode.hidden = !(v === 'scatter' || v === 'density') || d < 2;
-  dEl.comp.parentNode.querySelector('span').textContent = v === 'hist' ? 'of' : 'x';
+  dEl.comp.parentNode.querySelector('span').textContent = v === 'hist' || v === 'kde' ? 'of' : 'x';
+  dEl.smoothL.hidden = v !== 'kde';
+  dEl.bins.parentNode.hidden = v === 'kde';
   dirty = true;
 }
 function drawData() {
@@ -5469,7 +6202,29 @@ function drawData() {
   };
   const M = { l: 48, r: 14, t: 12, b: 26 }, pw = W - M.l - M.r, ph = H - M.t - M.b;
   let note = n + ' entr' + (n === 1 ? 'y' : 'ies') + (DATA.runs ? ' after ' + DATA.runs + ' runs' : '');
-  if (view === 'hist' || d < 2 && view === 'scatter') {
+  if (view === 'kde') {
+    const [a0, b0] = range(ka);
+    let sum = 0, sq = 0;
+    for (let i = 0; i < n; i++) { const v = L.v[i * d + ka]; sum += v; sq += v * v; }
+    const mean = n ? sum / n : 0, sd = Math.sqrt(Math.max(0, n ? sq / n - mean * mean : 0)) || (b0 - a0) / 4 || 1;
+    const hBw = Math.max(1e-12, 1.06 * sd * Math.pow(Math.max(n, 1), -0.2) * Math.max(0.1, +dEl.smooth.value || 1));
+    const lo = a0 - 3 * hBw, hi = b0 + 3 * hBw, G = 400, step = (hi - lo) / G, cnt = new Float64Array(G);
+    for (let i = 0; i < n; i++) { const q = Math.min(G - 1, Math.max(0, Math.floor((L.v[i * d + ka] - lo) / step))); cnt[q]++; }
+    const rad = Math.min(G, Math.ceil(4 * hBw / step)), kern = new Float64Array(2 * rad + 1);
+    for (let k = -rad; k <= rad; k++) kern[k + rad] = Math.exp(-0.5 * Math.pow(k * step / hBw, 2));
+    const dens = new Float64Array(G), norm = n ? 1 / (n * hBw * Math.sqrt(2 * Math.PI)) : 0;
+    for (let q = 0; q < G; q++) { let acc = 0; for (let k = -rad; k <= rad; k++) { const j = q + k; if (j >= 0 && j < G && cnt[j]) acc += cnt[j] * kern[k + rad]; } dens[q] = acc * norm; }
+    let mx = 1e-300; for (let q = 0; q < G; q++) if (dens[q] > mx) mx = dens[q];
+    plot(dEl.cv, { x0: lo, x1: hi, y0: 0, y1: mx * 1.1, lines: [], xlabel: d === 1 ? L.name : L.name + '.' + 'xyzwvu'[ka], ylabel: 'density' });
+    ctx.beginPath(); ctx.moveTo(M.l, M.t + ph);
+    for (let q = 0; q < G; q++) ctx.lineTo(M.l + (q + 0.5) / G * pw, M.t + ph - dens[q] / (mx * 1.1) * ph);
+    ctx.lineTo(M.l + pw, M.t + ph); ctx.closePath();
+    ctx.fillStyle = col; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (let q = 0; q < G; q++) { const X = M.l + (q + 0.5) / G * pw, Y = M.t + ph - dens[q] / (mx * 1.1) * ph; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+    note += ', mean ' + mean.toPrecision(4) + ', std ' + sd.toPrecision(3) + ', smoothing ' + hBw.toPrecision(3);
+  } else if (view === 'hist' || d < 2 && view === 'scatter') {
     const [a, b] = range(ka), nb = Math.max(4, Math.min(200, Math.round(+dEl.bins.value) || 40)), cnt = new Array(nb).fill(0);
     for (let i = 0; i < n; i++) { const q = Math.min(nb - 1, Math.floor((L.v[i * d + ka] - a) / (b - a) * nb)); if (q >= 0) cnt[q]++; }
     const mx = Math.max(1, ...cnt);
@@ -5510,7 +6265,7 @@ function drawDataScene(ctx, sx, sy) {
   });
 }
 [dEl.list, dEl.view].forEach(e => e.addEventListener('change', dataComps));
-[dEl.comp, dEl.comp2, dEl.bins, dEl.scene].forEach(e => e.addEventListener('input', () => { dirty = true; }));
+[dEl.comp, dEl.comp2, dEl.bins, dEl.smooth, dEl.scene].forEach(e => e.addEventListener('input', () => { dirty = true; }));
 dEl.clear.addEventListener('click', () => { dataClear(null); dirty = true; });
 dEl.csv.addEventListener('click', async () => {
   const L = DATA.lists.get(dEl.list.value); if (!L) return;
