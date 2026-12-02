@@ -97,6 +97,8 @@ select { max-width: 100%; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; position: relative; }
 .cap { display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-height: 42px; flex-wrap: wrap; }
 .cap h2 { margin: 0 auto 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.axes { flex-wrap: wrap; min-width: 0; }
+#actBar:has(#actBtns:empty):has(#evLog:empty) { display: none; }
 .axes { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .texopts { flex-wrap: wrap; padding: 0 12px 6px; row-gap: 4px; }
 .texopts select { max-width: 130px; }
@@ -224,7 +226,38 @@ input[type="range"] { accent-color: var(--accent); width: 100%; min-width: 0; ma
 .dlg .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dlg .msg { margin: 0; font-size: 13px; color: var(--muted); flex: 1 1 200px; }
 .card:not(.sized):not(.max) .tex { max-height: 340px; overflow: auto; }
-.topr { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.topr { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.tools { display: flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-height: 34px; }
+.tools .btn { border-color: transparent; }
+.tools .btn:hover, .tools .btn[aria-expanded="true"] { border-color: var(--line); background: var(--bg); }
+.popw { position: relative; display: inline-block; }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: min(320px, 86vw); padding: 10px 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px; }
+.pop.right { left: auto; right: 0; }
+.pop[hidden] { display: none; }
+.pop h3 { margin: 4px 0 0; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.pop h3:first-child { margin-top: 0; }
+.pop .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.pop .mini input, .pop .mini select { width: 100%; }
+.pop .btn { border-color: var(--line); }
+.pop .btn:hover { border-color: var(--muted); }
+.pop .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.pop .check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.pop .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.pop p.hint { margin: 0; font-size: 12px; }
+.shell.wide { max-width: none; }
+.fsbar { display: none; position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; align-items: center; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.22); opacity: 0.55; transition: opacity 0.15s; max-width: calc(100vw - 24px); }
+.fsbar:hover, .fsbar:focus-within { opacity: 1; }
+body.hasmax .fsbar { display: flex; }
+.fsbar .btn { min-height: 30px; padding: 3px 12px; min-width: 0; }
+.fsbar select { min-height: 30px; font-size: 12px; }
+.fsbar .tv { font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); min-width: 70px; text-align: right; }
+.edfab { display: none; margin-bottom: 8px; }
+.shell:has(.layout.noedit) .edfab { display: inline-block; }
+.bar .popw .btn { min-height: 34px; }
+.bar { align-items: center; }
+.bar .readout { align-self: center; padding-bottom: 0; }
+.bar > .mini { align-self: flex-end; }
+@media (max-width: 880px) { .tools { flex-wrap: wrap; } .pop.right { right: auto; left: 0; } }
 .layout.noedit { grid-template-columns: minmax(0, 1fr); }
 .layout.noedit .model { display: none; }
 .wbtns { display: flex; gap: 4px; margin-left: 4px; }
@@ -241,6 +274,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; min-width: 0; ma
 .card.sized .tex, .card.max .tex, .card.pip .tex { flex: 1 1 0; min-height: 0; overflow: auto; }
 .card.hid > :not(.cap) { display: none !important; }
 .card.hid { height: auto !important; }
+.card.off { display: none !important; }
 .card.hid .grip, .card.max .grip { display: none; }
 .card.max { position: fixed; inset: 0; z-index: 60; border-radius: 0; border: 0; margin: 0; width: auto !important; height: auto !important; max-width: none !important; flex: none !important; background: var(--surface); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 body.hasmax { overflow: hidden; }
@@ -260,16 +294,42 @@ body.hasmax { overflow: hidden; }
       <p class="lede">Write differential equations in terms of t, tune the parameters, and watch the system evolve.</p>
     </div>
     <div class="topr">
-      <button id="edToggle" class="btn small" type="button" aria-pressed="false">Hide editor</button>
-      <button id="resetLayout" class="btn small" type="button">Reset layout</button>
-      <button id="helpBtn" class="btn small" type="button">Help</button>
-      <button id="ioOpen" class="btn small" type="button">Save / load</button>
       <label class="preset"><span>Example</span>
         <select id="preset"><option value="custom" hidden>Custom model</option></select>
       </label>
+      <div class="tools" role="toolbar" aria-label="Tools">
+        <span class="popw"><button id="layBtn" class="btn small" type="button" data-pop="layMenu" aria-expanded="false">Layout &#9662;</button>
+          <div id="layMenu" class="pop right" hidden>
+            <h3>Arrange</h3>
+            <div class="presets" id="layPresets">
+              <button type="button" class="btn small" data-lay="default">Default</button>
+              <button type="button" class="btn small" data-lay="scene">Scene focus</button>
+              <button type="button" class="btn small" data-lay="plots">Plots only</button>
+              <button type="button" class="btn small" data-lay="write">Editor + scene</button>
+              <button type="button" class="btn small" data-lay="all">Show all</button>
+              <button type="button" class="btn small" data-lay="collapse">Collapse all</button>
+            </div>
+            <h3>Panels</h3>
+            <label class="check"><input type="checkbox" id="layEd" checked> Editor</label>
+            <div id="layCards"></div>
+            <h3>Width</h3>
+            <div class="presets"><button type="button" class="btn small" data-wide="0" aria-pressed="false">Standard</button><button type="button" class="btn small" data-wide="1" aria-pressed="false">Full width</button></div>
+            <button id="resetLayout" class="btn small" type="button">Reset sizes and layout</button>
+          </div>
+        </span>
+        <button id="helpBtn" class="btn small" type="button">Help</button>
+        <button id="ioOpen" class="btn small" type="button">Save / load</button>
+      </div>
     </div>
   </header>
 
+  <button id="edToggle" class="btn small edfab" type="button" aria-pressed="false">Show editor</button>
+  <div id="fsBar" class="fsbar" role="group" aria-label="Run controls in full screen">
+    <button id="fsPlay" class="btn primary" type="button">Pause</button>
+    <button id="fsReset" class="btn" type="button">Reset</button>
+    <select id="fsSpeed" aria-label="Speed"></select>
+    <span class="tv" id="fsT">t 0.000</span>
+  </div>
   <div class="layout" id="layout">
     <aside class="model" aria-label="Model">
       <div class="field">
@@ -323,13 +383,19 @@ body.hasmax { overflow: hidden; }
             <option value="8">8x</option><option value="20">20x</option><option value="50">50x</option>
           </select>
         </label>
+        <span class="popw"><button id="setBtn" class="btn small" type="button" data-pop="setMenu" aria-expanded="false">Settings &#9662;</button>
+          <div id="setMenu" class="pop" hidden><h3>Simulation</h3><div class="grid2">
         <label class="mini"><span>Step dt</span><input id="dt" type="number" step="any" min="0.00001" value="0.005"></label>
         <label class="mini"><span>Window</span><input id="win" type="number" step="any" min="0" value="10"></label>
         <label class="mini"><span>Trail</span><input id="trail" type="number" step="any" min="0" value="2"></label>
+          </div></div></span>
+        <span class="popw"><button id="recSetBtn" class="btn small" type="button" data-pop="recMenu" aria-expanded="false">Recording &#9662;</button>
+          <div id="recMenu" class="pop" hidden><h3>Video</h3><div class="grid2">
         <label class="mini" title="Real time records what you see as it happens. Virtual time takes one frame every 1/fps of t, so the video clock is t."><span>Record</span><select id="recMode"><option value="real">real time</option><option value="virtual">virtual time</option></select></label>
         <label class="mini"><span>Video fps</span><input id="recFps" type="number" min="1" max="60" step="1" value="30"></label>
         <label class="mini" title="Virtual time only: how fast the video runs compared with t. 2 means one second of video covers 2 units of t (twice as fast), 0.5 covers half a unit (slow motion)."><span>Video speed</span><input id="recScale" type="number" min="0.001" step="any" value="1"></label>
         <label class="mini" title="Burn the value of t into virtual-time videos"><span>t label</span><input id="recStamp" type="checkbox" checked></label>
+          </div><p class="hint" id="recWins">Tick the windows to record with the checkbox in their header, then press Record.</p></div></span>
         <div class="readout"><span id="indLabel">t</span><b id="tval">0.000</b></div>
       </div>
       <p id="status" class="status" role="status" hidden></p>
@@ -347,7 +413,7 @@ body.hasmax { overflow: hidden; }
               <button type="button" class="segb" data-v="free" aria-pressed="false" title="Drag to pan, scroll to zoom">Free</button>
             </div>
             <span id="zoomBtns" hidden><button id="zin" class="btn small" type="button" aria-label="Zoom in">+</button> <button id="zout" class="btn small" type="button" aria-label="Zoom out">&minus;</button></span>
-            <button id="refit" class="btn small" type="button">Refit view</button>
+            <button id="refit" class="btn small" type="button">Refit</button>
             <button id="colBtn" class="btn small" type="button" title="Choose the colour of everything in the scene">Colours</button>
             <button id="recBtn" class="btn small" type="button" aria-pressed="false" title="Record the scene to a video file">Record</button>
           </div>
@@ -6887,7 +6953,7 @@ function drawScene() {
   drawNotes(ctx, W);
 }
 function updateLive() {
-  els.tval.textContent = sim.t.toFixed(3);
+  els.tval.textContent = sim.t.toFixed(3); { const f = document.getElementById('fsT'); if (f && document.body.classList.contains('hasmax')) f.textContent = (els.indLabel ? els.indLabel.textContent : 't') + ' ' + els.tval.textContent; }
   const n = sim.histT.length;
   if (!n) return;
   for (let j = 0; j < legendVals.length; j++) legendVals[j].textContent = fmtVal(sim.hist[j][n - 1]);
@@ -6899,7 +6965,7 @@ function render() {
 }
 
 // ----- controls -----
-function syncPlay() { els.play.textContent = running ? 'Pause' : 'Play'; }
+function syncPlay() { els.play.textContent = running ? 'Pause' : 'Play'; const f = document.getElementById('fsPlay'); if (f) f.textContent = els.play.textContent; }
 let sysName = '';
 function markCustom() {
   const o = els.preset.querySelector('option[value="custom"]');
@@ -6931,7 +6997,11 @@ els.reset.addEventListener('click', () => {
   if (was) running = true;
   syncPlay();
 });
-els.speed.addEventListener('change', () => { speed = parseFloat(els.speed.value) || 1; });
+els.speed.addEventListener('change', () => { speed = parseFloat(els.speed.value) || 1; $('fsSpeed').value = els.speed.value; });
+$('fsSpeed').innerHTML = els.speed.innerHTML; $('fsSpeed').value = els.speed.value;
+$('fsSpeed').addEventListener('change', e => { els.speed.value = e.target.value; els.speed.dispatchEvent(new Event('change')); });
+$('fsPlay').addEventListener('click', () => els.play.click());
+$('fsReset').addEventListener('click', () => els.reset.click());
 function readDt() {
   const v = parseFloat(els.dt.value);
   if (v > 0) { dt = v; recEvery = Math.max(1, Math.round(0.004 / dt)); }
@@ -7346,17 +7416,19 @@ els.sec.addEventListener('pointerleave', () => { secHf = null; dirty = true; });
 const cardKey = c => c.getAttribute('aria-label') || c.id;
 function layoutSave() {
   const cards = {};
-  document.querySelectorAll('.stage .card').forEach(c => { cards[cardKey(c)] = { hidden: c.classList.contains('hid') }; });
-  return { editor: !els.layout.classList.contains('noedit'), cards, gpu: els.gpuOn.checked, gpuLag: +els.gpuLag.value || 0 };
+  document.querySelectorAll('.stage .card').forEach(c => { cards[cardKey(c)] = { hidden: c.classList.contains('hid'), off: c.classList.contains('off') }; });
+  return { editor: !els.layout.classList.contains('noedit'), wide: document.querySelector('.shell').classList.contains('wide'), cards, gpu: els.gpuOn.checked, gpuLag: +els.gpuLag.value || 0 };
 }
 function layoutApply(L) {
   if (!L || typeof L !== 'object') return;
   els.layout.classList.toggle('noedit', L.editor === false);
-  els.edToggle.setAttribute('aria-pressed', String(L.editor === false)); els.edToggle.textContent = L.editor === false ? 'Show editor' : 'Hide editor';
+  els.edToggle.setAttribute('aria-pressed', String(L.editor === false));
+  document.querySelector('.shell').classList.toggle('wide', L.wide === true);
   if (L.cards && typeof L.cards === 'object') document.querySelectorAll('.stage .card').forEach(c => {
     const e = L.cards[cardKey(c)];
     if (!e) return;
     const h = !!e.hidden, b = c.querySelector('.wbtn.hide');
+    c.classList.toggle('off', !!e.off);
     c.classList.toggle('hid', h);
     if (b) { b.setAttribute('aria-pressed', String(h)); b.title = h ? 'Show' : 'Hide'; }
   });
@@ -7499,7 +7571,7 @@ const ICON_HIDE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="
 const ICON_POP = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="8" width="5" height="4" rx=".8" fill="currentColor"/></svg>';
 const ICON_FULL = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function resetCard(card) {
-  card.classList.remove('sized', 'hid');
+  card.classList.remove('sized', 'hid', 'off');
   ['height', 'flex', 'width', 'maxWidth', 'alignSelf'].forEach(k => { card.style[k] = ''; });
   const hb = card.querySelector('.wbtn.hide');
   if (hb) hb.setAttribute('aria-pressed', 'false');
@@ -7508,6 +7580,7 @@ function resetCard(card) {
 function setMax(card, on) {
   card.classList.toggle('max', on);
   document.body.classList.toggle('hasmax', !!document.querySelector('.card.max'));
+  { const fb = document.getElementById('fsBar'), m = document.querySelector('.card.max'); if (fb) { if (m) m.appendChild(fb); else document.querySelector('.shell').prepend(fb); } }
   if (on) {
     card.classList.remove('hid');
     try { if (card.requestFullscreen && !document.fullscreenElement) card.requestFullscreen().catch(() => {}); } catch (e) { /* the overlay still works */ }
@@ -7614,17 +7687,79 @@ document.addEventListener('fullscreenchange', () => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.card.max').forEach(c => setMax(c, false));
 });
-els.edToggle.addEventListener('click', () => {
-  const hide = els.layout.classList.toggle('noedit');
-  els.edToggle.setAttribute('aria-pressed', String(hide));
-  els.edToggle.textContent = hide ? 'Show editor' : 'Hide editor';
-  dirty = true;
-});
+els.edToggle.addEventListener('click', () => setEditor(els.layout.classList.contains('noedit')));
 els.resetLayout.addEventListener('click', () => {
   document.querySelectorAll('.stage .card').forEach(c => { if (c.classList.contains('max')) setMax(c, false); resetCard(c); });
   els.layout.classList.remove('noedit');
-  els.edToggle.setAttribute('aria-pressed', 'false'); els.edToggle.textContent = 'Hide editor';
+  els.edToggle.setAttribute('aria-pressed', 'false');
+  document.querySelector('.shell').classList.remove('wide');
+  layMenuSync();
 });
+
+// ----- popovers and layout tools -----
+function popClose(except) {
+  document.querySelectorAll('.pop').forEach(m => { if (m !== except && !m.hidden) { m.hidden = true; const b = document.querySelector('[data-pop="' + m.id + '"]'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+}
+document.querySelectorAll('[data-pop]').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  const m = $(b.dataset.pop), open = m.hidden;
+  popClose(m); m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  if (open && m.id === 'layMenu') layMenuSync();
+  if (open && m.id === 'recMenu') recMenuSync();
+}));
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.popw')) popClose(null); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') popClose(null); });
+const stageCards = () => [...document.querySelectorAll('.stage .card')];
+const cardName = c => { const h = c.querySelector('.cap h2'); return h ? h.textContent.trim() : cardKey(c); };
+function setCardHidden(c, h) {
+  if (c.classList.contains('max')) setMax(c, false);
+  c.classList.toggle('hid', h);
+  const b = c.querySelector('.wbtn.hide'); if (b) { b.setAttribute('aria-pressed', String(h)); b.title = h ? 'Show' : 'Hide'; }
+  dirty = true;
+}
+function setCardOff(c, off) {
+  if (off && c.classList.contains('max')) setMax(c, false);
+  c.classList.toggle('off', off); dirty = true;
+}
+function setEditor(on) {
+  els.layout.classList.toggle('noedit', !on);
+  els.edToggle.setAttribute('aria-pressed', String(!on));
+  dirty = true;
+}
+function layMenuSync() {
+  const box = $('layCards'); box.textContent = '';
+  stageCards().forEach(c => {
+    const l = document.createElement('label'), i = document.createElement('input');
+    l.className = 'check'; i.type = 'checkbox'; i.checked = !c.classList.contains('off') && !c.hidden; i.disabled = c.hidden;
+    i.addEventListener('change', () => setCardOff(c, !i.checked));
+    l.append(i, ' ' + cardName(c) + (c.hidden ? ' (not used by this system)' : '') + (c.classList.contains('hid') && !c.classList.contains('off') ? ' (minimised)' : '')); box.appendChild(l);
+  });
+  $('layEd').checked = !els.layout.classList.contains('noedit');
+  document.querySelectorAll('[data-wide]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.wide === '1') === document.querySelector('.shell').classList.contains('wide'))));
+}
+$('layEd').addEventListener('change', e => { setEditor(e.target.checked); });
+function layPreset(k) {
+  stageCards().forEach(c => {
+    const n = cardName(c), isScene = n === 'Scene', isTex = n.startsWith('Typeset');
+    if (k === 'default') { resetCard(c); return; }
+    let off = false, min = false;
+    if (k === 'scene') off = !isScene;
+    else if (k === 'plots') off = isScene || isTex;
+    else if (k === 'write') off = !(isScene || isTex);
+    else if (k === 'collapse') min = true;
+    else if (k === 'all') { c.classList.remove('hid'); }
+    setCardOff(c, off);
+    if (k === 'collapse') setCardHidden(c, true); else if (k !== 'all') setCardHidden(c, false);
+  });
+  setEditor(k !== 'plots');
+  layMenuSync();
+}
+document.querySelectorAll('[data-lay]').forEach(b => b.addEventListener('click', () => layPreset(b.dataset.lay)));
+document.querySelectorAll('[data-wide]').forEach(b => b.addEventListener('click', () => { document.querySelector('.shell').classList.toggle('wide', b.dataset.wide === '1'); layMenuSync(); dirty = true; }));
+function recMenuSync() {
+  const n = document.querySelectorAll('[data-recsel]:checked').length;
+  $('recWins').textContent = (n ? n + ' window' + (n > 1 ? 's' : '') + ' ticked. ' : 'None ticked: only the scene is recorded. ') + 'Tick windows with the checkbox in their header, then press Record.';
+}
 
 // ----- frame loop -----
 let lastT = performance.now();
