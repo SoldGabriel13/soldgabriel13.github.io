@@ -219,6 +219,20 @@ input[type="range"] { accent-color: var(--accent); width: 100%; min-width: 0; ma
 .pop .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .pop p.hint { margin: 0; font-size: 12px; }
 .shell.wide { max-width: none; }
+.mv { display: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px; min-height: 64px; max-height: 380px; overflow: auto; cursor: text; }
+.field.mvon > textarea { display: none; }
+.field.mvon > .mv { display: block; }
+.mvrow { padding: 3px 8px; border-radius: 6px; min-height: 28px; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; }
+.mvrow:hover { background: var(--sunk); }
+.mvrow mjx-container { margin: 0 !important; }
+.mvrow.raw { font: 12px/1.5 var(--font-mono); color: var(--muted); white-space: pre; }
+.mvrow.blank { min-height: 12px; padding-block: 0; }
+.mvact { background: var(--sunk); border-radius: 8px; padding: 4px; margin-block: 2px; box-shadow: inset 0 0 0 1px var(--accent); }
+.mvact input { width: 100%; border: 0; background: transparent; color: var(--ink); font: 13px/1.5 var(--font-mono); padding: 4px 6px; outline: none; }
+.mvprev { padding: 2px 8px 4px; min-height: 26px; overflow-x: auto; color: var(--ink); }
+.mvprev:empty { display: none; }
+.mvprev mjx-container { margin: 0 !important; }
+.badge { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
 .fsbar { display: none; position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; align-items: center; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.22); opacity: 0.55; transition: opacity 0.15s; max-width: calc(100vw - 24px); }
 .fsbar:hover, .fsbar:focus-within { opacity: 1; }
 body.hasmax .fsbar { display: flex; }
@@ -285,6 +299,7 @@ body.hasmax { overflow: hidden; }
             </div>
             <h3>Panels</h3>
             <label class="check"><input type="checkbox" id="layEd" checked> Editor</label>
+            <label class="check" title="Experimental: the three equation boxes show typeset maths. Click a line to edit it as text."><input type="checkbox" id="mvOn"> Typeset editor <span class="badge">experimental</span></label>
             <div id="layCards"></div>
             <h3>Width</h3>
             <div class="presets"><button type="button" class="btn small" data-wide="0" aria-pressed="false">Standard</button><button type="button" class="btn small" data-wide="1" aria-pressed="false">Full width</button></div>
@@ -7391,13 +7406,14 @@ const cardKey = c => c.getAttribute('aria-label') || c.id;
 function layoutSave() {
   const cards = {};
   document.querySelectorAll('.stage .card').forEach(c => { cards[cardKey(c)] = { hidden: c.classList.contains('hid'), off: c.classList.contains('off') }; });
-  return { editor: !els.layout.classList.contains('noedit'), wide: document.querySelector('.shell').classList.contains('wide'), cards, gpu: els.gpuOn.checked, gpuLag: +els.gpuLag.value || 0 };
+  return { editor: !els.layout.classList.contains('noedit'), wide: document.querySelector('.shell').classList.contains('wide'), math: !!(MV && MV.on), cards, gpu: els.gpuOn.checked, gpuLag: +els.gpuLag.value || 0 };
 }
 function layoutApply(L) {
   if (!L || typeof L !== 'object') return;
   els.layout.classList.toggle('noedit', L.editor === false);
   els.edToggle.setAttribute('aria-pressed', String(L.editor === false));
   document.querySelector('.shell').classList.toggle('wide', L.wide === true);
+  if (typeof L.math === 'boolean' && MV && MV.hosts) mvSet(L.math);
   if (L.cards && typeof L.cards === 'object') document.querySelectorAll('.stage .card').forEach(c => {
     const e = L.cards[cardKey(c)];
     if (!e) return;
@@ -7734,6 +7750,119 @@ function recMenuSync() {
   const n = document.querySelectorAll('[data-recsel]:checked').length;
   $('recWins').textContent = (n ? n + ' window' + (n > 1 ? 's' : '') + ' ticked. ' : 'None ticked: only the scene is recorded. ') + 'Tick windows with the checkbox in their header, then press Record.';
 }
+
+
+// ----- experimental typeset editor (equations, functions and fields, fields on a grid) -----
+var MV = { on: false, hosts: [], act: new Map(), cache: new Map() };
+const MV_DEFS = [['eq', 'eq'], ['funcs', 'funcs'], ['fields', 'fields']];
+function mvLineTex(key, line) {
+  const t = line.trim();
+  if (!t || t[0] === '#') return null;
+  const ck = key + '|' + line + '|' + (key === 'fields' ? mvDecl() : '') + '|' + els.notation.value + JSON.stringify([els.texVec.value, els.texNorm.value, els.texPd.value, els.texLap.value]);
+  if (MV.cache.has(ck)) return MV.cache.get(ck);
+  let res = null;
+  try {
+    const T = { eq: '', funcs: '', params: '', ic: '', draw: '', acts: '', fields: '' };
+    if (key === 'fields') T.fields = mvDecl() + '\n' + line; else T[key] = line;
+    const out = texModel(T, els.notation.value === 'lei', Object.assign(texOpts(), { hide: new Set() }));
+    const parts = [];
+    out.sections.filter(o => ['eq', 'fn', 'fld', 'act', 'helper'].includes(o.id)).forEach(o => o.items.forEach(it => parts.push(it.disp)));
+    if (parts.length) res = parts.join('\;\;');
+  } catch (e) { res = null; }
+  if (MV.cache.size > 400) MV.cache.clear();
+  MV.cache.set(ck, res);
+  return res;
+}
+function mvDecl() { return els.fields.value.split('\n').filter(l => /^\s*(vector|complex|grid)\b/i.test(l)).join('\n'); }
+const mvKeyOf = host => host._key;
+function mvLines(host) { const v = host._ta.value; return v === '' ? [''] : v.split('\n'); }
+function mvCommit(host, lines) {
+  const ta = host._ta, v = lines.join('\n');
+  host._self = true;
+  ta.value = v;
+  host._self = false;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function mvRender(host, caret) {
+  const key = mvKeyOf(host), lines = mvLines(host), act = host._act, rows = [];
+  host.textContent = '';
+  lines.forEach((ln, i) => {
+    if (i === act) {
+      const box = document.createElement('div'), inp = document.createElement('input'), pv = document.createElement('div');
+      box.className = 'mvact'; inp.type = 'text'; inp.value = ln; inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('aria-label', 'Line ' + (i + 1) + ' of ' + key);
+      pv.className = 'mvprev';
+      box.append(inp, pv); host.appendChild(box);
+      host._inp = inp; host._pv = pv;
+      mvPreview(host, ln);
+      inp.addEventListener('input', () => { const L = mvLines(host); L[i] = inp.value; mvCommit(host, L); mvPreview(host, inp.value); });
+      inp.addEventListener('keydown', e => mvKey(host, i, e));
+      inp.addEventListener('paste', e => {
+        const tx = (e.clipboardData || window.clipboardData).getData('text');
+        if (!/\n/.test(tx)) return;
+        e.preventDefault();
+        const a = inp.selectionStart, b = inp.selectionEnd, parts = (inp.value.slice(0, a) + tx.replace(/\r/g, '') + inp.value.slice(b)).split('\n');
+        const L = mvLines(host); L.splice(i, 1, ...parts); host._act = i + parts.length - 1; mvCommit(host, L); mvRender(host, parts[parts.length - 1].length);
+      });
+      if (caret !== undefined) { const c = caret === 'end' ? ln.length : caret; requestAnimationFrame(() => { inp.focus(); inp.setSelectionRange(c, c); }); }
+    } else {
+      const row = document.createElement('div'), tex = mvLineTex(key, ln), blank = !ln.trim();
+      row.className = 'mvrow'; row.dataset.i = i;
+      if (blank) { row.classList.add('blank'); }
+      else if (tex && mjReady) row.textContent = '\\(' + tex + '\\)';
+      else { row.classList.add('raw'); row.textContent = ln; }
+      row.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); host._act = i; mvRender(host, 'end'); });
+      host.appendChild(row);
+    }
+  });
+  if (mjReady && MathJax.typesetClear) MathJax.typesetClear([host]);
+  typesetEl(host);
+}
+function mvPreview(host, ln) {
+  const pv = host._pv; if (!pv) return;
+  const tex = mvLineTex(mvKeyOf(host), ln);
+  if (MathJax.typesetClear && mjReady) MathJax.typesetClear([pv]);
+  pv.textContent = tex && mjReady ? '\\[' + tex + '\\]' : '';
+  if (tex && mjReady) typesetEl(pv);
+}
+function mvKey(host, i, e) {
+  const inp = e.target, L = mvLines(host), a = inp.selectionStart, b = inp.selectionEnd;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    L.splice(i, 1, inp.value.slice(0, a), inp.value.slice(b)); host._act = i + 1; mvCommit(host, L); mvRender(host, 0);
+  } else if (e.key === 'Backspace' && a === 0 && b === 0 && i > 0) {
+    e.preventDefault();
+    const pl = L[i - 1].length; L.splice(i - 1, 2, L[i - 1] + inp.value); host._act = i - 1; mvCommit(host, L); mvRender(host, pl);
+  } else if (e.key === 'Delete' && a === inp.value.length && b === a && i < L.length - 1) {
+    e.preventDefault();
+    L.splice(i, 2, inp.value + L[i + 1]); mvCommit(host, L); mvRender(host, a);
+  } else if (e.key === 'ArrowUp' && i > 0) {
+    e.preventDefault(); host._act = i - 1; mvRender(host, 'end');
+  } else if (e.key === 'ArrowDown' && i < L.length - 1) {
+    e.preventDefault(); host._act = i + 1; mvRender(host, 'end');
+  } else if (e.key === 'Escape') {
+    host._act = -1; mvRender(host); e.stopPropagation();
+  }
+}
+function mvAll() { MV.hosts.forEach(h => { if (MV.on) mvRender(h); }); }
+function mvSet(on) {
+  MV.on = !!on;
+  MV.hosts.forEach(h => { h._field.classList.toggle('mvon', MV.on); h._act = -1; });
+  const cb = $('mvOn'); if (cb) cb.checked = MV.on;
+  if (MV.on) mvAll();
+}
+MV_DEFS.forEach(([id, key]) => {
+  const ta = els[id], field = ta.closest('.field'), host = document.createElement('div');
+  host.className = 'mv'; host._ta = ta; host._key = key; host._field = field; host._act = -1;
+  host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Typeset ' + key + ' (click a line to edit)');
+  ta.after(host);
+  host.addEventListener('pointerdown', e => { if (e.target !== host) return; e.preventDefault(); const n = mvLines(host).length; host._act = n - 1; mvRender(host, 'end'); });
+  const d = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  Object.defineProperty(ta, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); if (MV.on && !host._self) { host._act = -1; mvRender(host); } } });
+  MV.hosts.push(host);
+});
+['notation', 'texVec', 'texNorm', 'texPd', 'texLap'].forEach(k => els[k] && els[k].addEventListener('change', () => { MV.cache.clear(); mvAll(); }));
+window.addEventListener('mathjax-ready', () => { MV.cache.clear(); mvAll(); });
+$('mvOn').addEventListener('change', e => { mvSet(e.target.checked); dirty = true; });
 
 // ----- frame loop -----
 let lastT = performance.now();
