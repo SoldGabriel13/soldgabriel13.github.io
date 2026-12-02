@@ -1,50 +1,24 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>ODE Sandbox</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 :root {
-  /* Layout: model text on the left rail, live instruments (scene, time series, phase portrait) on the right. */
-  --bg: #f1f4f8;
-  --surface: #ffffff;
-  --sunk: #e9eef4;
-  --ink: #121e2a;
-  --muted: #566879;
-  --line: #cfd8e2;
-  --grid: #e1e8ef;
-  --accent: #1b5ccc;
-  --on-accent: #ffffff;
-  --bad: #b3321f;
-  --badbg: #fbe9e6;
-  --warn: #7a5200;
-  --warnbg: #fff3d6;
-  --s1: #2d6bdd;
-  --s2: #e0701a;
-  --s3: #1f9d68;
-  --s4: #c23b94;
-  --s5: #7c5bd6;
-  --s6: #12949f;
-  --s7: #d4453f;
-  --s8: #8a8c1a;
-  --font-ui: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius: 8px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0d1218; --surface: #141b23; --sunk: #0f151c; --ink: #e3e9ef; --muted: #8c9bab;
-    --line: #263240; --grid: #1c2631; --accent: #5c9bff; --on-accent: #06101f;
-    --bad: #ff8a78; --badbg: #3a1c18; --warn: #f2c66b; --warnbg: #36290e;
-    --s1: #6aa0ff; --s2: #ff9a4a; --s3: #3ccf93; --s4: #f06bc0; --s5: #a58bff; --s6: #3ac7d3; --s7: #ff7a72; --s8: #c2c44a;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0d1218; --surface: #141b23; --sunk: #0f151c; --ink: #e3e9ef; --muted: #8c9bab;
-  --line: #263240; --grid: #1c2631; --accent: #5c9bff; --on-accent: #06101f;
+  --bg: #121513; --surface: #1a1e1b; --sunk: #151816; --ink: #e9ece9; --muted: #98a29b;
+  --line: #2d342f; --grid: #232925; --accent: #5cb860; --on-accent: #08150a;
   --bad: #ff8a78; --badbg: #3a1c18; --warn: #f2c66b; --warnbg: #36290e;
-  --s1: #6aa0ff; --s2: #ff9a4a; --s3: #3ccf93; --s4: #f06bc0; --s5: #a58bff; --s6: #3ac7d3; --s7: #ff7a72; --s8: #c2c44a;
+  --s1: #6aa0ff; --s2: #ff9a4a; --s3: #3ccf93; --s4: #f06bc0; --s5: #a58bff; --s6: #3ac7d3; --s7: #ff7a72; --s8: #d6d44a;
+  --font-ui: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 10px;
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4fdf6; --surface: #ffffff; --sunk: #e6f4e9; --ink: #1b1b1b; --muted: #4f6b57;
+  --line: #a5d6a7; --grid: #d8ecdb; --accent: #2e7d32; --on-accent: #ffffff;
+  --bad: #b3321f; --badbg: #fbe9e6; --warn: #7a5200; --warnbg: #fff3d6;
+  --s1: #2d6bdd; --s2: #e0701a; --s3: #1f9d68; --s4: #c23b94; --s5: #7c5bd6; --s6: #12949f; --s7: #d4453f; --s8: #8a8c1a;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -60,7 +34,7 @@ body {
 .shell { max-width: 1320px; margin: 0 auto; }
 
 .top { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; }
-h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+h1 { color: var(--accent); margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
 .lede { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
 .preset select { max-width: 100%; text-overflow: ellipsis; }
 .preset, .topr { min-width: 0; max-width: 100%; }
