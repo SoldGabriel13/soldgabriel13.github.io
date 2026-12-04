@@ -203,6 +203,11 @@ input[type="range"] { accent-color: var(--accent); width: 100%; min-width: 0; ma
 .topr { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .tools { display: flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-height: 34px; }
 .tools .btn { border-color: transparent; }
+.lockbox { font-size: 12px; color: var(--muted, #8a8f98); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+.lockbox pre { max-height: 220px; overflow: auto; font-size: 11px; margin: 6px 0 0; white-space: pre-wrap; }
+.lockbox summary { cursor: pointer; }
+#lockBtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); }
+body.locked #eq, body.locked #funcs, body.locked #fields, body.locked #acts { opacity: .72; cursor: not-allowed; }
 .tools .btn:hover, .tools .btn[aria-expanded="true"] { border-color: var(--line); background: var(--bg); }
 .popw { position: relative; display: inline-block; }
 .pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: min(320px, 86vw); padding: 10px 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px; }
@@ -286,6 +291,7 @@ body.hasmax { overflow: hidden; }
         <select id="preset"><option value="custom" hidden>Custom model</option></select>
       </label>
       <div class="tools" role="toolbar" aria-label="Tools">
+        <button id="lockBtn" class="btn small" type="button" aria-pressed="false" title="Lock the equations and compile them to optimized JavaScript">Lock</button>
         <span class="popw"><button id="layBtn" class="btn small" type="button" data-pop="layMenu" aria-expanded="false">Layout &#9662;</button>
           <div id="layMenu" class="pop right" hidden>
             <h3>Arrange</h3>
@@ -321,6 +327,7 @@ body.hasmax { overflow: hidden; }
   </div>
   <div class="layout" id="layout">
     <aside class="model" aria-label="Model">
+      <div class="lockbox" hidden><span id="lockInfo" class="hint"></span><details><summary>View compiled code</summary><pre id="lockSrc"></pre></details></div>
       <div class="field">
         <div class="flabel"><label for="eq">Equations</label><span class="hint" id="indHint">t is time</span></div>
         <textarea id="eq" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
@@ -963,6 +970,8 @@ function tokenize(src) {
 }
 
 // resolve(name) returns an index into the environment array, or -1 when the name is unknown.
+const irM = (fn, n) => { fn.ir = n; n.self = fn; return fn; };
+const irI = c => c.ir || { o: 'x', fn: c, pure: false };
 function compileExpr(src, resolve, ctx) {
   let res = resolve;
   const toks = tokenize(src);
@@ -976,12 +985,12 @@ function compileExpr(src, resolve, ctx) {
   const isWord = w => p < toks.length && toks[p].t === 'id' && toks[p].v === w && !(toks[p + 1] && toks[p + 1].t === 'op' && toks[p + 1].v === '(');
   function cmp() {
     let a = land();
-    while (isWord('or')) { p++; const b = land(), l = a; a = e => (l(e) > 0.5 || b(e) > 0.5 ? 1 : 0); }
+    while (isWord('or')) { p++; const b = land(), l = a; a = irM(e => (l(e) > 0.5 || b(e) > 0.5 ? 1 : 0), { o: 'lg', k: '||', a: irI(l), b: irI(b) }); }
     return a;
   }
   function land() {
     let a = rel();
-    while (isWord('and')) { p++; const b = rel(), l = a; a = e => (l(e) > 0.5 && b(e) > 0.5 ? 1 : 0); }
+    while (isWord('and')) { p++; const b = rel(), l = a; a = irM(e => (l(e) > 0.5 && b(e) > 0.5 ? 1 : 0), { o: 'lg', k: '&&', a: irI(l), b: irI(b) }); }
     return a;
   }
   function rel() {
@@ -991,10 +1000,10 @@ function compileExpr(src, resolve, ctx) {
       if (t && t.t === 'op' && (t.v === '<' || t.v === '>' || t.v === '<=' || t.v === '>=')) {
         p++;
         const b = add(), l = a, o = t.v;
-        a = o === '<' ? (e => (l(e) < b(e) ? 1 : 0))
+        a = irM(o === '<' ? (e => (l(e) < b(e) ? 1 : 0))
           : o === '>' ? (e => (l(e) > b(e) ? 1 : 0))
           : o === '<=' ? (e => (l(e) <= b(e) ? 1 : 0))
-          : (e => (l(e) >= b(e) ? 1 : 0));
+          : (e => (l(e) >= b(e) ? 1 : 0)), { o: 'cmp', k: o, a: irI(l), b: irI(b) });
       } else return a;
     }
   }
@@ -1002,7 +1011,7 @@ function compileExpr(src, resolve, ctx) {
     let a = term();
     while (isOp('+') || isOp('-')) {
       const plus = toks[p++].v === '+', b = term(), l = a;
-      a = plus ? (e => l(e) + b(e)) : (e => l(e) - b(e));
+      a = irM(plus ? (e => l(e) + b(e)) : (e => l(e) - b(e)), { o: 'bin', k: plus ? '+' : '-', a: irI(l), b: irI(b) });
     }
     return a;
   }
@@ -1010,24 +1019,24 @@ function compileExpr(src, resolve, ctx) {
     let a = unary();
     while (isOp('*') || isOp('/')) {
       const mul = toks[p++].v === '*', b = unary(), l = a;
-      a = mul ? (e => l(e) * b(e)) : (e => l(e) / b(e));
+      a = irM(mul ? (e => l(e) * b(e)) : (e => l(e) / b(e)), { o: 'bin', k: mul ? '*' : '/', a: irI(l), b: irI(b) });
     }
     return a;
   }
   function unary() {
-    if (isOp('-')) { p++; const a = unary(); return e => -a(e); }
+    if (isOp('-')) { p++; const a = unary(); return irM(e => -a(e), { o: 'neg', a: irI(a) }); }
     if (isOp('+')) { p++; return unary(); }
     return power();
   }
   function power() {
     const a = primary();
-    if (isOp('^')) { p++; const b = unary(); return e => Math.pow(a(e), b(e)); }
+    if (isOp('^')) { p++; const b = unary(); return irM(e => Math.pow(a(e), b(e)), { o: 'bin', k: '^', a: irI(a), b: irI(b) }); }
     return a;
   }
   function primary() {
     const tk = toks[p++];
     if (!tk) throw new Error('The expression ends too early');
-    if (tk.t === 'num') { const v = tk.v; return () => v; }
+    if (tk.t === 'num') { const v = tk.v; return irM(() => v, { o: 'num', v }); }
     if (tk.t === 'id') {
       if (isOp('(')) {
         if (ctx) { const sp = special(tk.v); if (sp) return sp; }
@@ -1039,14 +1048,15 @@ function compileExpr(src, resolve, ctx) {
         const f = FUNCS[tk.v], ar = has(ARITY, tk.v) ? ARITY[tk.v] : 1;
         if (ar > 0 && args.length !== ar) throw new Error(tk.v + ' takes ' + ar + ' argument' + (ar > 1 ? 's' : ''));
         if (ar < 0 && args.length < 1) throw new Error(tk.v + ' needs at least one argument');
-        if (args.length === 1) { const a = args[0]; return e => f(a(e)); }
-        if (args.length === 2) { const a = args[0], b = args[1]; return e => f(a(e), b(e)); }
-        if (args.length === 3) { const a = args[0], b = args[1], c = args[2]; return e => f(a(e), b(e), c(e)); }
-        return e => f(...args.map(a => a(e)));
+        const cnode = { o: 'call', f: tk.v, args: args.map(irI) };
+        if (args.length === 1) { const a = args[0]; return irM(e => f(a(e)), cnode); }
+        if (args.length === 2) { const a = args[0], b = args[1]; return irM(e => f(a(e), b(e)), cnode); }
+        if (args.length === 3) { const a = args[0], b = args[1], c = args[2]; return irM(e => f(a(e), b(e), c(e)), cnode); }
+        return irM(e => f(...args.map(a => a(e))), cnode);
       }
       const idx = res(tk.v);
-      if (idx >= 0) return e => e[idx];
-      if (has(CONSTS, tk.v)) { const v = CONSTS[tk.v]; return () => v; }
+      if (idx >= 0) return irM(e => e[idx], { o: 'var', i: idx });
+      if (has(CONSTS, tk.v)) { const v = CONSTS[tk.v]; return irM(() => v, { o: 'num', v }); }
       throw new Error("Unknown name '" + tk.v + "'");
     }
     if (tk.v === '(') { const a = cmp(); expect(')'); return a; }
@@ -1083,8 +1093,9 @@ function compileExpr(src, resolve, ctx) {
       if (k < 0) throw new Error("'" + v.v + "' is not a field. Fields: " + Array.from(ctx.fld.idx.keys()).join(', '));
       if (name === 'sample') { expect(','); const ex = cmp(); let ey; if (toks[p] && toks[p].v === ',') { expect(','); ey = cmp(); } else ey = () => FRT.y0 + 0.5 * (FRT.ny - 1) * FRT.dy; expect(')'); return e => fieldSample(k, ex(e), ey(e)); }
       expect(')');
-      if (name === 'fsum' || name === 'fmax') { const sm = name === 'fsum'; return () => fieldReduce(k, sm); }
-      return () => fieldDeriv(k, name);
+      if (name === 'fsum' || name === 'fmax') { const sm = name === 'fsum', fr = () => fieldReduce(k, sm); return irM(fr, { o: 'x', fn: fr, pure: true, key: 'fr' + k + sm, code: 'fieldReduce(' + k + ',' + sm + ')' }); }
+      const fd = () => fieldDeriv(k, name);
+      return irM(fd, { o: 'x', fn: fd, pure: true, key: 'fd' + k + name, code: 'fieldDeriv(' + k + ',"' + name + '")' });
     }
     if (name === 'D') {
       p++;
@@ -1153,12 +1164,13 @@ function compileExpr(src, resolve, ctx) {
       if (!isOp(')')) { args.push(cmp()); while (isOp(',')) { p++; args.push(cmp()); } }
       expect(')');
       if (args.length !== f.arity) throw new Error(name + ' takes ' + f.arity + ' argument' + (f.arity > 1 ? 's' : ''));
-      if (args.length === 1) { const a0 = args[0], s0 = sl[0]; return e => { const v = a0(e); e[s0] = v; return body(e); }; }
+      const unode = { o: 'uf', sl: sl.slice(0, args.length), args: args.map(irI), body: irI(body), bodyFn: body };
+      if (args.length === 1) { const a0 = args[0], s0 = sl[0]; return irM(e => { const v = a0(e); e[s0] = v; return body(e); }, unode); }
       if (args.length === 2) {
         const a0 = args[0], a1 = args[1], s0 = sl[0], s1 = sl[1];
-        return e => { const v = a0(e), w = a1(e); e[s0] = v; e[s1] = w; return body(e); };
+        return irM(e => { const v = a0(e), w = a1(e); e[s0] = v; e[s1] = w; return body(e); }, unode);
       }
-      return e => { const v = args.map(g => g(e)); for (let i = 0; i < v.length; i++) e[sl[i]] = v[i]; return body(e); };
+      return irM(e => { const v = args.map(g => g(e)); for (let i = 0; i < v.length; i++) e[sl[i]] = v[i]; return body(e); }, unode);
     }
     return null;
   }
@@ -3072,11 +3084,294 @@ function buildModel(T0) {
   return {
     errors,
     model: {
-      ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns,
+      ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns, chain, rhs, nI,
       params: params.map((p, j) => ({ name: p.name, src: p.src, slot: pBase + j, value: env[pBase + j] })),
       shapes, runsSlot, lists: listDecls, seed: seedVal, ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
     }
   };
+}
+
+// ===== LOCK: optimizing compiler for the equation boxes =====
+const LOCK = { on: false, info: null, code: '' };
+const LK = (() => {
+  const MATH = { sin:1, cos:1, tan:1, asin:1, acos:1, atan:1, atan2:1, sinh:1, cosh:1, tanh:1, exp:1, log:1, log10:1, log2:1, sqrt:1, cbrt:1, abs:1, sign:1, floor:1, ceil:1, round:1, min:1, max:1, pow:1, hypot:1 };
+  const lit = v => (Number.isNaN(v) ? 'NaN' : v === Infinity ? 'Infinity' : v === -Infinity ? '-Infinity' : Object.is(v, -0) ? '-0' : v < 0 ? '(' + v + ')' : String(v));
+  function Graph(pLo, pHi, subBase) {
+    const nodes = [], tab = new Map(); let opaque = 0, raw = 0;
+    const mk = (key, o) => { let n = tab.get(key); if (!n) { n = o; n.id = nodes.length; n.key = key; nodes.push(n); tab.set(key, n); } return n; };
+    const C = v => mk('c' + (Object.is(v, -0) ? '-0' : v), { k: 'c', v });
+    const V = i => mk('v' + i, { k: 'v', i, par: i >= pLo && i < pHi });
+    const isC = n => n.k === 'c';
+    const U = a => (isC(a) ? C(-a.v) : a.k === 'u' ? a.a : mk('u' + a.id, { k: 'u', a }));
+    const B = (op, a, b) => {
+      if (isC(a) && isC(b)) return C(op === '+' ? a.v + b.v : op === '-' ? a.v - b.v : op === '*' ? a.v * b.v : op === '/' ? a.v / b.v : Math.pow(a.v, b.v));
+      if (op === '+') {
+        if (isC(a) && a.v === 0) return b; if (isC(b) && b.v === 0) return a;
+        if (b.k === 'u') return B('-', a, b.a); if (a.k === 'u') return B('-', b, a.a);
+        if (a.id > b.id) { const t = a; a = b; b = t; }
+      } else if (op === '-') {
+        if (isC(b) && b.v === 0) return a; if (isC(a) && a.v === 0) return U(b);
+        if (b.k === 'u') return B('+', a, b.a);
+      } else if (op === '*') {
+        if (isC(a) && a.v === 1) return b; if (isC(b) && b.v === 1) return a;
+        if (isC(a) && a.v === -1) return U(b); if (isC(b) && b.v === -1) return U(a);
+        if (a.k === 'u' && b.k === 'u') return B('*', a.a, b.a);
+        if (isC(b) && !isC(a)) { const t = a; a = b; b = t; }
+        if (isC(a) && b.k === 'op' && b.op === '*' && isC(b.a)) return B('*', C(a.v * b.a.v), b.b);
+        if (!isC(a) && !isC(b) && a.id > b.id) { const t = a; a = b; b = t; }
+      } else if (op === '/') {
+        if (isC(b) && b.v === 1) return a;
+        if (isC(b) && b.v !== 0 && Number.isFinite(b.v)) return B('*', a, C(1 / b.v));
+      } else if (op === '^') {
+        if (isC(b)) {
+          const p = b.v;
+          if (p === 1) return a;
+          if (p === 0) return C(1);
+          if (p === 2) return B('*', a, a);
+          if (p === 3) return B('*', B('*', a, a), a);
+          if (p === 4) { const s = B('*', a, a); return B('*', s, s); }
+          if (p === -1) return B('/', C(1), a);
+          if (p === -2) return B('/', C(1), B('*', a, a));
+          if (p === 0.5) return Call('sqrt', [a]);
+          if (p === 1 / 3) return Call('cbrt', [a]);
+        }
+      }
+      return mk('op' + op + a.id + ',' + b.id, { k: 'op', op, a, b });
+    };
+    const Call = (f, args) => {
+      if (f === 'ifelse' && args.length === 3) {
+        const [c, a, b] = args;
+        if (isC(c)) return c.v > 0.5 ? a : b;
+        return mk('sel' + c.id + ',' + a.id + ',' + b.id, { k: 'sel', c, a, b });
+      }
+      if (args.every(isC)) { try { const r = FUNCS[f](...args.map(a => a.v)); if (typeof r === 'number') return C(r); } catch (e) { /* keep */ } }
+      return mk('call' + f + '(' + args.map(a => a.id).join(',') + ')', { k: 'call', f, args });
+    };
+    const Cmp = (op, a, b) => (isC(a) && isC(b) ? C(op === '<' ? +(a.v < b.v) : op === '>' ? +(a.v > b.v) : op === '<=' ? +(a.v <= b.v) : +(a.v >= b.v)) : mk('cmp' + op + a.id + ',' + b.id, { k: 'cmp', op, a, b }));
+    const Lg = (op, a, b) => mk('lg' + op + a.id + ',' + b.id, { k: 'lg', op, a, b });
+    const X = (fn, code) => { opaque++; return mk('x' + (raw++), { k: 'x', fn, code }); };
+    // lower: IR tree -> hash-consed node; sub maps env slot -> node (helpers, inlined user-function arguments)
+    function lower(ir, sub) {
+      switch (ir.o) {
+        case 'num': return C(ir.v);
+        case 'var': return sub.has(ir.i) ? sub.get(ir.i) : V(ir.i);
+        case 'neg': return U(lower(ir.a, sub));
+        case 'bin': return B(ir.k, lower(ir.a, sub), lower(ir.b, sub));
+        case 'cmp': return Cmp(ir.k, lower(ir.a, sub), lower(ir.b, sub));
+        case 'lg': return Lg(ir.k, lower(ir.a, sub), lower(ir.b, sub));
+        case 'call': return Call(ir.f, ir.args.map(a => lower(a, sub)));
+        case 'uf': {
+          const before = opaque, s2 = new Map(sub);
+          const args = ir.args.map(a => lower(a, sub));
+          ir.sl.forEach((sl, i) => s2.set(sl, args[i]));
+          const r = lower(ir.body, s2);
+          if (opaque !== before) { opaque = before; return X(ir.self, null); }
+          return r;
+        }
+        default: return X(ir.fn || ir.self, null);
+      }
+    }
+    return { nodes, lower, C, V, X, get opaque() { return opaque; } };
+  }
+  // emit JS for the given root nodes. opts.t / opts.y: read time and states from locals.
+  function emit(g, roots, opts) {
+    const uses = new Map(), vol = new Map();
+    const isVol = n => {
+      if (vol.has(n)) return vol.get(n);
+      let r;
+      if (n.k === 'c') r = false; else if (n.k === 'v') r = !n.par; else if (n.k === 'x') r = true;
+      else if (n.k === 'u') r = isVol(n.a);
+      else if (n.k === 'call') r = n.args.some(isVol);
+      else if (n.k === 'sel') r = isVol(n.c) || isVol(n.a) || isVol(n.b);
+      else r = isVol(n.a) || isVol(n.b);
+      vol.set(n, r); return r;
+    };
+    const kids = n => (n.k === 'u' ? [n.a] : n.k === 'call' ? n.args : n.k === 'sel' ? [n.c, n.a, n.b] : n.k === 'op' || n.k === 'cmp' || n.k === 'lg' ? [n.a, n.b] : []);
+    const seen = new Set();
+    const count = n => { uses.set(n, (uses.get(n) || 0) + 1); if (seen.has(n)) return; seen.add(n); kids(n).forEach(count); };
+    roots.forEach(count);
+    const hoist = new Map(), hnodes = [], pars = new Set();
+    const name = new Map(); let ntmp = 0, nh = 0;
+    const lines = [], hl = [];
+    const trivial = n => n.k === 'c' || n.k === 'v' || (n.k === 'u' && n.a.k !== 'op' && n.a.k !== 'call');
+    let cur = lines, hoisting = false;
+    const truth = n => (n.k === 'cmp' ? '(' + ex(n.a) + n.op + ex(n.b) + ')' : n.k === 'lg' ? '(' + truth(n.a) + n.op + truth(n.b) + ')' : '(' + ex(n) + '>0.5)');
+    function body(n) {
+      switch (n.k) {
+        case 'c': return lit(n.v);
+        case 'v': return n.i === 0 && opts.t ? 't' : (opts.y && n.i >= 1 && n.i <= opts.nS) ? 'y' + (n.i - 1) : 'e[' + n.i + ']';
+        case 'u': return '(-' + ex(n.a) + ')';
+        case 'op': return n.op === '^' ? 'Math.pow(' + ex(n.a) + ',' + ex(n.b) + ')' : '(' + ex(n.a) + n.op + ex(n.b) + ')';
+        case 'cmp': case 'lg': return '(' + truth(n) + '?1:0)';
+        case 'sel': return '(' + truth(n.c) + '?' + ex(n.a) + ':' + ex(n.b) + ')';
+        case 'call': {
+          const a = n.args.map(ex);
+          if (n.f === 'step') return '(' + a[0] + '>=0?1:0)';
+          if (n.f === 'ln') return 'Math.log(' + a.join(',') + ')';
+          return (MATH[n.f] ? 'Math.' + n.f : 'F.' + n.f) + '(' + a.join(',') + ')';
+        }
+        default: { const q = opts.xs.length; opts.xs.push(n.fn); return 'X[' + q + '](e)'; }
+      }
+    }
+    function ex(n) {
+      if (name.has(n)) return name.get(n);
+      if (n.k === 'v' && n.par) pars.add(n.i);
+      const h = !hoisting && n.k !== 'c' && n.k !== 'v' && !isVol(n) && !hoist.has(n);
+      if (h && n.k !== 'u') {
+        // parameter-only subexpression: cached until a parameter changes
+        const was = hoisting, wl = cur; hoisting = true; cur = hl;
+        const code = body(n); const nm = 'h' + (nh++);
+        hl.push(nm + '=' + code + ';'); hnodes.push(nm); name.set(n, nm); hoist.set(n, nm);
+        hoisting = was; cur = wl; return nm;
+      }
+      const s = body(n);
+      if ((uses.get(n) || 0) > 1 && !trivial(n)) {
+        const nm = (hoisting ? 'g' : 'a') + (ntmp++);
+        if (hoisting) { hnodes.push(nm); cur.push(nm + '=' + s + ';'); } else cur.push('const ' + nm + '=' + s + ';');
+        name.set(n, nm); return nm;
+      }
+      return s;
+    }
+    const outs = roots.map(r => ex(r));
+    return { outs, lines, hoist: hl, hnodes, pars: [...pars] };
+  }
+  function build(g, roots, o, mkRet) {
+    const em = emit(g, roots, o);
+    let code = '"use strict";\n';
+    code += em.hnodes.map(h => 'let ' + h + ';').join('') + em.pars.map(p => 'let c' + p + '=NaN;').join('') + '\n';
+    code += 'return function(' + o.args + '){\n';
+    if (em.hoist.length && em.pars.length) code += 'if(' + em.pars.map(p => 'e[' + p + ']!==c' + p).join('||') + '){' + em.pars.map(p => 'c' + p + '=e[' + p + '];').join('') + '\n' + em.hoist.join('\n') + '}\n';
+    else if (em.hoist.length) code += '{' + em.hoist.join('\n') + '}\n';
+    code += (o.pre || '') + em.lines.join('\n') + '\n' + mkRet(em.outs) + '\n};';
+    return code;
+  }
+  return { Graph, build };
+})();
+
+function lockOps(ir) { return ir ? (ir.o === 'num' || ir.o === 'var' ? 0 : 1) + (ir.a ? lockOps(ir.a) : 0) + (ir.b ? lockOps(ir.b) : 0) + (ir.args ? ir.args.reduce((s, a) => s + lockOps(a), 0) : 0) + (ir.o === 'uf' ? lockOps(ir.body) : 0) : 0; }
+function lockRestore(m) {
+  const o = m && m._orig; if (!o) return;
+  m.f = o.f; m.snapshot = o.snapshot; m.stopFn = o.stopFn;
+  o.helperFns.forEach((f, j) => { m.helperFns[j] = f; });
+  o.fields.forEach(r => { r.obj.fn = r.fn; });
+  m._orig = null;
+}
+function lockCompile(m) {
+  lockRestore(m);
+  const t0 = performance.now();
+  const info = { f: false, ops0: 0, ops1: 0, hoisted: 0, fields: 0, notes: [] };
+  const o = m._orig = { f: m.f, snapshot: m.snapshot, stopFn: m.stopFn, helperFns: m.helperFns.slice(), fields: [] };
+  const env = m.env, nS = m.nS, nH = m.nH, pLo = m.pBase, pHi = m.pBase + m.nP;
+  const F = FUNCS;
+  const verify = (orig, fresh, ncall, args) => {
+    const save = Float64Array.from(env);
+    try {
+      for (let tr = 0; tr < 8; tr++) {
+        const a = args(tr);
+        for (let i = 0; i < env.length; i++) env[i] = tr === 0 ? save[i] : (i >= pLo && i < pHi ? save[i] * (0.9 + 0.2 * Math.random()) : Math.random() * 3 - 1.2);
+        const r1 = orig(...a), r2 = fresh(...a);
+        const cmp = (x, y) => (Number.isNaN(x) && Number.isNaN(y)) || x === y || Math.abs(x - y) <= 1e-8 * Math.max(1, Math.abs(x), Math.abs(y));
+        if (Array.isArray(r1)) { if (!r1.every((v, i) => cmp(v, r2[i]))) return false; } else if (!cmp(r1, r2)) return false;
+      }
+      return true;
+    } catch (e) { return false; } finally { env.set(save); }
+  };
+  try {
+    // ----- the ODE right-hand side and the helpers -----
+    const g = LK.Graph(pLo, pHi), xs = [], sub = new Map(), hn = [];
+    let ok = true;
+    m.helperFns.forEach((hf, j) => { const n = g.lower(irI(hf), sub); hn.push(n); sub.set(m.hBase + j, n); info.ops0 += lockOps(hf.ir); });
+    if (m.nI) { info.notes.push('implicit equations: rate function left as-is'); ok = false; }
+    else if (g.opaque > 0) { info.notes.push('field/vector terms: rate function left as-is'); ok = false; }
+    const rhsN = [], outIdx = [];
+    const ch = m.chain || [];
+    if (ok) {
+      for (let i = 0; i < nS; i++) {
+        if (ch[i] >= 0) continue;
+        const r = m.rhs[i]; if (!r) continue;
+        info.ops0 += lockOps(irI(r)); rhsN.push(g.lower(irI(r), sub)); outIdx.push(i);
+      }
+      if (g.opaque > 0) { info.notes.push('field/vector terms: rate function left as-is'); ok = false; }
+      if (ok) {
+      const O = { t: true, y: true, nS, xs, args: 't,y,out' };
+      const roots = hn.concat(rhsN);
+      const pre = 'e[0]=t;' + Array.from({ length: nS }, (_, i) => 'const y' + i + '=y[' + i + '];e[' + (1 + i) + ']=y' + i + ';').join('');
+      O.pre = pre;
+      const code = LK.build(g, roots, O, outs => {
+        let s = '';
+        for (let i = 0; i < nS; i++) if (ch[i] >= 0) s += 'out[' + i + ']=y' + ch[i] + ';';
+        outIdx.forEach((i, q) => { s += 'out[' + i + ']=' + outs[hn.length + q] + ';'; });
+        return s;
+      });
+      // helpers written to env (needed by hasX); with hasX the helper statements must run before the rhs: force order
+      const mkf = new Function('e', 'F', 'X', 'Math', code);
+      const nf = mkf(env, F, xs, Math);
+      const ok1 = verify((t, y, out) => { o.f(t, y, out); return Array.from(out); }, (t, y, out) => { nf(t, y, out); return Array.from(out); }, 8, tr => [Math.random() * 3, Float64Array.from({ length: nS }, () => Math.random() * 4 - 2), new Float64Array(nS)]);
+      if (ok1) {
+        m.f = nf; info.f = true; info.ops1 = g.nodes.filter(n => n.k === 'op' || n.k === 'call' || n.k === 'sel' || n.k === 'cmp' || n.k === 'lg' || n.k === 'u').length;
+        info.hoisted = (code.match(/\bh\d+=/g) || []).length; LOCK.code = code;
+        // snapshot: states and helpers into env
+        const g2 = g, O2 = { t: true, y: true, nS, xs, args: 't,y', pre };
+        const code2 = LK.build(g2, hn, O2, outs => outs.map((v, j) => 'e[' + (m.hBase + j) + ']=' + v + ';').join(''));
+        const ns = new Function('e', 'F', 'X', 'Math', code2)(env, F, xs, Math);
+        const okS = verify((t, y) => { o.snapshot(t, y); return Array.from(env); }, (t, y) => { ns(t, y); return Array.from(env); }, 8, tr => [Math.random() * 3, Float64Array.from({ length: nS }, () => Math.random() * 4 - 2)]);
+        if (okS) m.snapshot = ns; else info.notes.push('snapshot kept original');
+        // single helper functions (used by the draw and plot code)
+        m.helperFns.forEach((hf, j) => {
+          const gh = LK.Graph(pLo, pHi), n = gh.lower(irI(hf), new Map()), xh = [];
+          const c = LK.build(gh, [n], { t: false, y: false, nS, xs: xh, args: 'e' }, outs => 'return ' + outs[0] + ';');
+          const nh = new Function('e', 'F', 'X', 'Math', c)(env, F, xh, Math);
+          if (verify(hf, nh, 8, () => [env])) m.helperFns[j] = nh;
+        });
+      } else { info.notes.push('verification failed: kept original'); }
+      }
+    }
+    // ----- stop condition and field equations -----
+    const single = (fn, tag) => {
+      const gh = LK.Graph(pLo, pHi), n = gh.lower(irI(fn), new Map()), xh = [];
+      const c = LK.build(gh, [n], { t: false, y: false, nS, xs: xh, args: 'e' }, outs => 'return ' + outs[0] + ';');
+      const nf = new Function('e', 'F', 'X', 'Math', c)(env, F, xh, Math);
+      info.ops1 += gh.nodes.filter(n => n.k !== 'c' && n.k !== 'v').length;
+      return { nf, hasX: gh.opaque > 0 };
+    };
+    if (m.stopFn) { const r = single(m.stopFn); if (!r.hasX && verify(m.stopFn, r.nf, 8, () => [env])) m.stopFn = r.nf; }
+    if (m.fld) {
+      const lists = [m.fld.eqs, m.fld.inits, m.fld.helpers];
+      lists.forEach(L => (L || []).forEach(q => {
+        if (!q.fn || !q.fn.ir) return;
+        info.ops0 += lockOps(q.fn.ir);
+        const r = single(q.fn);
+        if (r.hasX) return;
+        if (verify(q.fn, r.nf, 8, () => [env])) { o.fields.push({ obj: q, fn: q.fn }); q.fn = r.nf; info.fields++; }
+      }));
+    }
+  } catch (e) { if (e.message !== 'skip') { info.notes.push('compile error: ' + e.message); lockRestore(m); } }
+  info.ms = performance.now() - t0;
+  // micro-benchmark
+  try {
+    if (m._orig && info.f && nS > 0) {
+      const y = Float64Array.from({ length: nS }, (_, i) => 0.3 + 0.1 * i), out = new Float64Array(nS), N = 20000, a = m._orig.f, b = m.f;
+      const run = fn => { const s = performance.now(); for (let i = 0; i < N; i++) fn(0.1, y, out); return performance.now() - s; };
+      const sv = Float64Array.from(env); run(a); run(b); const ta = Math.min(run(a), run(a)), tb = Math.min(run(b), run(b)); env.set(sv);
+      info.speed = ta / Math.max(tb, 1e-6);
+    }
+  } catch (e) { /* ignore */ }
+  LOCK.info = info; lockInfoShow();
+}
+function lockInfoShow() {
+  const el = document.getElementById('lockInfo'); if (!el) return;
+  const i = LOCK.info;
+  if (!LOCK.on || !i) { el.textContent = ''; el.parentElement.hidden = true; return; }
+  el.parentElement.hidden = false;
+  el.textContent = (i.f || i.fields ? 'Compiled: ' + i.ops0 + ' ops → ' + i.ops1 + (i.hoisted ? ', ' + i.hoisted + ' cached on parameters' : '') + (i.speed ? ', f() ×' + i.speed.toFixed(1) : '') : 'Compiled with notes') + (i.fields ? ', ' + i.fields + ' field expr' : '') + (i.notes.length ? ' · ' + i.notes.join('; ') : '');
+  const pre = document.getElementById('lockSrc'); if (pre) pre.textContent = LOCK.code || '(nothing compiled)';
+}
+function setLock(on) {
+  LOCK.on = on;
+  ['eq', 'funcs', 'fields', 'acts'].forEach(id => { const t = document.getElementById(id); if (t) t.readOnly = on; });
+  document.body.classList.toggle('locked', on);
+  const b = document.getElementById('lockBtn'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? 'Unlock' : 'Lock'; }
+  if (on) { if (model) lockCompile(model); } else { if (model) lockRestore(model); LOCK.info = null; LOCK.code = ''; lockInfoShow(); }
 }
 
 function rk4(model, t, y, h, s) {
@@ -5500,6 +5795,7 @@ function applyModel(kind) {
   const same = !!old && !!sim && old.stateNames.join('|') === m.stateNames.join('|') && old.serIdx.length === m.serIdx.length && ((old.fld && old.fld.sig) || '') === ((m.fld && m.fld.sig) || '');
   if (same && m.fld) { m.fld.edgeIdx = old.fld.edgeIdx; m.fld.edgeS = old.fld.edgeS; m.fld.wallIdx = old.fld.wallIdx; }
   model = m;
+  if (LOCK.on) lockCompile(m); else if (LOCK.info) { LOCK.info = null; lockInfoShow(); }
   dataSync(m.lists, m.seed);
   gpuAttach(m);
   if (kind === 'params' && same) {
@@ -7687,6 +7983,7 @@ els.resetLayout.addEventListener('click', () => {
 });
 
 // ----- popovers and layout tools -----
+document.getElementById('lockBtn').addEventListener('click', () => setLock(!LOCK.on));
 function popClose(except) {
   document.querySelectorAll('.pop').forEach(m => { if (m !== except && !m.hidden) { m.hidden = true; const b = document.querySelector('[data-pop="' + m.id + '"]'); if (b) b.setAttribute('aria-expanded', 'false'); } });
 }
