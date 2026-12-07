@@ -6489,6 +6489,7 @@ function colorList() {
   (m.fields || []).forEach((f, fi) => add('vfield:' + f.name, 'Vector field ' + f.name, theme.series[(5 + fi) % 8]));
   if (m.fld) {
     fvVecs.forEach((o, i) => add('arrow:' + o.label, 'Arrows of ' + o.label.slice(1, -1), FV_VEC_COL(i, o.label)));
+    if (!m.fld.oneD) fvVecs.forEach((o, i) => add('stream:' + o.label, 'Streamlines of ' + o.label.slice(1, -1), FV_STR_COL(i, o.label)));
     fvVecs.forEach((o, i) => add('points:' + o.label, 'Points at ' + o.label.slice(1, -1), FV_PT_COL(i, o.label)));
     fvIsos.forEach((o, i) => add('contour:' + o.label, 'Contours of ' + o.label, FV_ISO_COL(i, o.label)));
   }
@@ -6783,7 +6784,7 @@ dtEl.imgIn.addEventListener('change', () => {
   img.onerror = () => { URL.revokeObjectURL(url); dtMsg('Could not read that picture.'); };
   img.src = url;
 });
-let fvOpts = [], pendingFv = null, fvPeak = 0, fvOff = null, fvBuf = null, fvVecs = [], fvIsos = [], fvVecOn = new Set(), fvPtsOn = new Set(), fvIsoOn = new Set(), fvSeen = new Set(), fvIsoPeak = new Map(), fvSig = '';
+let fvOpts = [], pendingFv = null, fvPeak = 0, fvOff = null, fvBuf = null, fvVecs = [], fvIsos = [], fvVecOn = new Set(), fvPtsOn = new Set(), fvStrOn = new Set(), fvIsoOn = new Set(), fvSeen = new Set(), fvIsoPeak = new Map(), fvSig = '';
 const fvCur = () => (els.fvSel.value ? fvOpts.find(o => o.label === els.fvSel.value) || null : null);
 function buildFieldSel() {
   const g = model.fld;
@@ -6834,16 +6835,17 @@ function buildFieldSel() {
   if (pend) {
     if (typeof pend.show === 'string') want = pend.show;
     els.fvScale.value = pend.range > 0 ? pend.range : '';
-    fvVecOn = new Set(); fvIsoOn = new Set(); fvPtsOn = new Set(); fvSeen = new Set(fvVecs.map(o => o.label));
+    fvVecOn = new Set(); fvIsoOn = new Set(); fvPtsOn = new Set(); fvStrOn = new Set(); fvSeen = new Set(fvVecs.map(o => o.label));
+    if (Array.isArray(pend.streams)) pend.streams.forEach(b => fvStrOn.add('|' + b + '|'));
     if (Array.isArray(pend.points)) pend.points.forEach(b => fvPtsOn.add('|' + b + '|'));
     const cur = fvOpts.find(o => o.label === pend.show);
     if (Array.isArray(pend.vectors)) pend.vectors.forEach(b => fvVecOn.add('|' + b + '|'));
     else if (pend.arrows && cur && cur.group) fvVecs.forEach(v => { if (v.group === cur.group) fvVecOn.add(v.label); });
     if (Array.isArray(pend.contours)) pend.contours.forEach(b => fvIsoOn.add(b));
   } else {
-    if (fresh) { fvVecOn = new Set(); fvIsoOn = new Set(); fvPtsOn = new Set(); fvSeen = new Set(); }
+    if (fresh) { fvVecOn = new Set(); fvIsoOn = new Set(); fvPtsOn = new Set(); fvStrOn = new Set(); fvSeen = new Set(); }
     fvVecs.forEach(v => { if (!fvSeen.has(v.label)) { fvSeen.add(v.label); fvVecOn.add(v.label); } });
-    fvVecOn = new Set([...fvVecOn].filter(l => labels.has(l))); fvIsoOn = new Set([...fvIsoOn].filter(l => labels.has(l))); fvPtsOn = new Set([...fvPtsOn].filter(l => labels.has(l)));
+    fvVecOn = new Set([...fvVecOn].filter(l => labels.has(l))); fvIsoOn = new Set([...fvIsoOn].filter(l => labels.has(l))); fvPtsOn = new Set([...fvPtsOn].filter(l => labels.has(l))); fvStrOn = new Set([...fvStrOn].filter(l => labels.has(l)));
   }
   els.fvSel.value = want === '' || labels.has(want) ? want : (dflt ? dflt.label : '');
   fvIsoPeak = new Map();
@@ -6861,7 +6863,7 @@ function fvBuildLayers() {
     list.forEach((o, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.dataset.k = kind; b.dataset.i = i; b.dataset.l = o.label; b.innerHTML = '<i></i><span></span>'; b.children[1].textContent = nm(o);
-      b.title = kind === 'p' ? 'Draw one dot per grid cell at the position given by ' + nm(o) : kind === 'v' ? 'Draw ' + nm(o) + ' as arrows' : 'Draw contour lines of ' + nm(o);
+      b.title = kind === 'p' ? 'Draw one dot per grid cell at the position given by ' + nm(o) : kind === 'v' ? 'Draw ' + nm(o) + ' as arrows' : kind === 's' ? 'Draw streamlines of ' + nm(o) + ': curves that follow the field' : 'Draw contour lines of ' + nm(o);
       b.setAttribute('aria-pressed', String(on.has(o.label)));
       b.addEventListener('click', () => { if (on.has(o.label)) on.delete(o.label); else on.add(o.label); b.setAttribute('aria-pressed', String(on.has(o.label))); dirty = true; });
       w.appendChild(b);
@@ -6869,6 +6871,7 @@ function fvBuildLayers() {
     box.appendChild(w);
   };
   grp('Arrows', fvVecs.filter(() => !(model.fld && model.fld.oneD)), fvVecOn, 'v', o => o.label.slice(1, -1));
+  grp('Streamlines', fvVecs.filter(() => !(model.fld && model.fld.oneD)), fvStrOn, 's', o => o.label.slice(1, -1));
   grp('Points at', fvVecs, fvPtsOn, 'p', o => o.label.slice(1, -1));
   grp('Contours', fvIsos, fvIsoOn, 'i', o => o.label);
   fvPaintChips();
@@ -6949,10 +6952,71 @@ function drawCurves(ctx, sx, sy) {
     if (fx0 === fx0) { ctx.font = '11px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(cv.label, fx0 + 6, fy0 - 6); }
   });
 }
+const FV_STR_COL = (i, lab) => cc('stream:' + lab, theme.series[(i + 6) % 8]);
 const FV_PT_COL = (i, lab) => cc('points:' + lab, theme.series[(i + 5) % 8]);
 const FV_VEC_COL = (i, lab) => cc('arrow:' + lab, i === 0 ? theme.ink : theme.series[(i + 2) % 8]), FV_ISO_COL = (i, lab) => cc('contour:' + lab, theme.series[(i + 4) % 8]);
 function fvPaintChips() {
-  els.fvLayers.querySelectorAll('.chip').forEach(b => b.style.setProperty('--c', b.dataset.k === 'v' ? FV_VEC_COL(+b.dataset.i, b.dataset.l) : b.dataset.k === 'p' ? FV_PT_COL(+b.dataset.i, b.dataset.l) : FV_ISO_COL(+b.dataset.i, b.dataset.l)));
+  els.fvLayers.querySelectorAll('.chip').forEach(b => b.style.setProperty('--c', b.dataset.k === 'v' ? FV_VEC_COL(+b.dataset.i, b.dataset.l) : b.dataset.k === 's' ? FV_STR_COL(+b.dataset.i, b.dataset.l) : b.dataset.k === 'p' ? FV_PT_COL(+b.dataset.i, b.dataset.l) : FV_ISO_COL(+b.dataset.i, b.dataset.l)));
+}
+// Streamlines: curves that follow a vector field, spread evenly (Jobard-Lefer style: a seed is refused where another line is already close).
+function drawStreams(ctx, g, ks, color, S, sx, sy, W, H, sol) {
+  const ax = FRT.arr[ks[0]], ay = FRT.arr[ks[1]], nx = g.nx, ny = g.ny;
+  let mx = 0;
+  for (let c = 0; c < nx * ny; c++) { const m = Math.hypot(ax[c], ay[c]); if (m > mx) mx = m; }
+  if (!(mx > 0)) return 0;
+  const dsep = 20, cell = dsep / 2, ox = sx(g.x0), oy = sy(g.y1), dw = (g.x1 - g.x0) * S, dh = (g.y1 - g.y0) * S;
+  const x0 = Math.max(0, ox), x1 = Math.min(W, ox + dw), y0 = Math.max(0, oy), y1 = Math.min(H, oy + dh);
+  if (!(x1 > x0 && y1 > y0)) return 0;
+  const gw = Math.ceil((x1 - x0) / cell) + 1, gh = Math.ceil((y1 - y0) / cell) + 1, occ = new Int32Array(gw * gh);
+  const sample = (px, py) => {  // screen point -> [vx, vy] in world units, or null outside the field or inside a solid
+    const fi = ((px - ox) / S) / g.dx + (g.x1 - g.x0 > 0 ? 0 : 0), fj = ((oy + dh - py) / S) / g.dy;
+    if (!(fi >= 0 && fj >= 0 && fi <= nx - 1 && fj <= ny - 1)) return null;
+    const i = Math.min(nx - 2, Math.floor(fi)), j = Math.min(ny - 2, Math.floor(fj)), u = fi - i, v = fj - j, c = j * nx + i;
+    if (sol && sol[Math.round(fj) * nx + Math.round(fi)]) return null;
+    return [ax[c] * (1 - u) * (1 - v) + ax[c + 1] * u * (1 - v) + ax[c + nx] * (1 - u) * v + ax[c + nx + 1] * u * v,
+            ay[c] * (1 - u) * (1 - v) + ay[c + 1] * u * (1 - v) + ay[c + nx] * (1 - u) * v + ay[c + nx + 1] * u * v];
+  };
+  const cellOf = (px, py) => { const a = Math.floor((px - x0) / cell), b = Math.floor((py - y0) / cell); return a >= 0 && b >= 0 && a < gw && b < gh ? b * gw + a : -1; };
+  const h = 1.6, minV = mx * 0.01;
+  let id = 0, count = 0;
+  const trace = (px, py, dir, line, marks) => {
+    for (let n = 0; n < 700; n++) {
+      const v1 = sample(px, py);
+      if (!v1) return;
+      let m = Math.hypot(v1[0], v1[1]);
+      if (m < minV) return;
+      const mxp = px + dir * h * 0.5 * v1[0] / m, myp = py - dir * h * 0.5 * v1[1] / m, v2 = sample(mxp, myp);
+      if (!v2) return;
+      m = Math.hypot(v2[0], v2[1]);
+      if (m < minV) return;
+      px += dir * h * v2[0] / m; py -= dir * h * v2[1] / m;
+      if (!(px >= x0 && px <= x1 && py >= y0 && py <= y1)) return;
+      const k = cellOf(px, py);
+      if (k < 0) return;
+      if (occ[k] !== 0 && occ[k] !== id) return;
+      if (occ[k] === 0) { occ[k] = id; marks.push(k); }
+      line.push(px, py);
+    }
+  };
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.8;
+  for (let py = y0 + dsep / 2; py < y1; py += dsep) for (let px = x0 + dsep / 2; px < x1; px += dsep) {
+    const k = cellOf(px, py);
+    if (k < 0 || occ[k] !== 0) continue;
+    id++;
+    const fw = [], bk = [], marks = [];
+    occ[k] = id; marks.push(k);
+    trace(px, py, 1, fw, marks); trace(px, py, -1, bk, marks);
+    const pts = []; for (let q = bk.length - 2; q >= 0; q -= 2) pts.push(bk[q], bk[q + 1]); pts.push(px, py); for (let q = 0; q < fw.length; q += 2) pts.push(fw[q], fw[q + 1]);
+    if (pts.length < 12) { marks.forEach(c => { occ[c] = 0; }); continue; }
+    count++;
+    ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let q = 2; q < pts.length; q += 2) ctx.lineTo(pts[q], pts[q + 1]); ctx.stroke();
+    // an arrowhead at the seed shows which way the field points
+    const hv = sample(px, py);
+    if (hv) { const m = Math.hypot(hv[0], hv[1]) || 1, ux = hv[0] / m, uy = -hv[1] / m, hs = 5; ctx.beginPath(); ctx.moveTo(px - ux * hs + uy * hs * 0.6, py - uy * hs - ux * hs * 0.6); ctx.lineTo(px + ux * 2, py + uy * 2); ctx.lineTo(px - ux * hs - uy * hs * 0.6, py - uy * hs + ux * hs * 0.6); ctx.stroke(); }
+  }
+  ctx.restore();
+  return count;
 }
 function drawArrows(ctx, g, ks, color, S, sx, sy) {
   const ax = FRT.arr[ks[0]], ay = FRT.arr[ks[1]], st = Math.max(1, Math.ceil(24 / (g.dx * S))), pts = [];
@@ -7004,9 +7068,9 @@ function drawContour(ctx, g, v, L, S, sx, sy) {
 function drawFieldLayer(ctx, W, H, S, sx, sy) {
   const g = model.fld, opt = fvCur();
   if (!g || g.oneD || !FRT.arr.length || FRT.arr[0].length !== g.nx * g.ny) return null;
-  const vecs = fvVecs.filter(v => fvVecOn.has(v.label)), isos = fvIsos.filter(o => fvIsoOn.has(o.label));
-  if (!opt && !vecs.length && !isos.length) return null;
-  if (GPU.on) { const need = new Set(); [opt].concat(vecs, isos).forEach(o => { if (o) o.ks.concat(o.group || []).forEach(k => need.add(k)); }); need.forEach(gpuSync); }
+  const vecs = fvVecs.filter(v => fvVecOn.has(v.label)), isos = fvIsos.filter(o => fvIsoOn.has(o.label)), strs = fvVecs.filter(v => fvStrOn.has(v.label));
+  if (!opt && !vecs.length && !isos.length && !strs.length) return null;
+  if (GPU.on) { const need = new Set(); [opt].concat(vecs, isos, strs).forEach(o => { if (o) o.ks.concat(o.group || []).forEach(k => need.add(k)); }); need.forEach(gpuSync); }
   fvPaintChips();
   const N = g.nx * g.ny, sol = solidUnion(model);
   let vals = null, sc = 1;
@@ -7051,6 +7115,10 @@ function drawFieldLayer(ctx, W, H, S, sx, sy) {
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     sceneNotes.push(o.label + ' contours at 20, 40, 60 and 80% of ' + fmtVal(pk) + (neg ? ' (dashed = negative)' : ''));
+  });
+  strs.forEach(vv => {
+    const n = drawStreams(ctx, g, vv.group, FV_STR_COL(fvVecs.indexOf(vv), vv.label), S, sx, sy, W, H, sol);
+    if (n > 0) sceneNotes.push(vv.label.slice(1, -1) + ' streamlines (' + n + ')');
   });
   vecs.forEach(vv => {
     const mx = drawArrows(ctx, g, vv.group, FV_VEC_COL(fvVecs.indexOf(vv), vv.label), S, sx, sy);
@@ -7722,6 +7790,13 @@ function layoutApply(L) {
   if ([0, 1, 3].includes(L.gpuLag) && [...els.gpuLag.options].some(o => +o.value === L.gpuLag) && +els.gpuLag.value !== L.gpuLag) { els.gpuLag.value = String(L.gpuLag); els.gpuLag.dispatchEvent(new Event('change')); }
   dirty = true;
 }
+// vector, complex and matrix notation expanded into plain scalar equations, for the desktop app
+function desktopExpand(T, lines) {
+  try {
+    const x = expandAll(T); if (x.errs && x.errs.length) return undefined;
+    return { equations: lines(x.T.eq || ''), functions: lines(x.T.funcs || ''), parameters: lines(x.T.params || ''), initial: lines(x.T.ic || ''), fields: lines(x.T.fields || ''), actions: lines(x.T.acts || ''), draw: lines(x.T.draw || '') };
+  } catch (e) { return undefined; }
+}
 function saveJSON() {
   const T = readText(), lines = t => t.replace(/\s+$/, '').split('\n').filter((l, i, a) => !(l === '' && a.length === 1));
   let camBox = null;
@@ -7732,9 +7807,10 @@ function saveJSON() {
   const o = {
     app: 'ode-sandbox', version: 1, name: sysName || (els.preset.value !== 'custom' ? (els.preset.selectedOptions[0] || {}).textContent : '') || undefined,
     equations: lines(T.eq), functions: lines(T.funcs), parameters: lines(T.params), initial: lines(T.ic), draw: lines(T.draw), actions: lines(T.acts), fields: lines(T.fields),
+    desktop: desktopExpand(T, lines),
     settings: {
       dt, speed, window: win, trail, joinPoints: link, view: viewMode, cameraBox: viewMode === 'auto' ? null : camBox,
-      fieldView: model && model.fld ? { show: els.fvSel.value, vectors: fvVecs.filter(v => fvVecOn.has(v.label)).map(v => v.label.slice(1, -1)), contours: fvIsos.filter(o => fvIsoOn.has(o.label)).map(o => o.label), points: fvVecs.filter(v => fvPtsOn.has(v.label)).map(v => v.label.slice(1, -1)), arrows: fvVecs.some(v => fvVecOn.has(v.label)), range: parseFloat(els.fvScale.value) || 0 } : null,
+      fieldView: model && model.fld ? { show: els.fvSel.value, vectors: fvVecs.filter(v => fvVecOn.has(v.label)).map(v => v.label.slice(1, -1)), contours: fvIsos.filter(o => fvIsoOn.has(o.label)).map(o => o.label), points: fvVecs.filter(v => fvPtsOn.has(v.label)).map(v => v.label.slice(1, -1)), streams: fvVecs.filter(v => fvStrOn.has(v.label)).map(v => v.label.slice(1, -1)), arrows: fvVecs.some(v => fvVecOn.has(v.label)), range: parseFloat(els.fvScale.value) || 0 } : null,
       section: model && model.fld ? secSave() : null,
       layout: layoutSave(),
       colors: Object.keys(colorOv).length ? Object.assign({}, colorOv) : undefined,
@@ -7742,7 +7818,17 @@ function saveJSON() {
       typeset: Object.assign({ derivatives: els.notation.value }, texOpts(), { hide: undefined, hidden: [...texHidden] })
     }
   };
+  if (o.desktop) o.desktop.from = srcHash(o);
   return JSON.stringify(o, null, 2);
+}
+// fingerprint of the text sections (FNV-1a over UTF-8): the desktop app only trusts the stored expansion while this still matches
+function srcHash(o) {
+  let h = 0x811c9dc5; const enc = new TextEncoder();
+  for (const k of ['equations', 'functions', 'parameters', 'initial', 'draw', 'actions', 'fields']) {
+    const b = enc.encode((Array.isArray(o[k]) ? o[k].join('\n') : (o[k] || '')) + '\u0001');
+    for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619) >>> 0; }
+  }
+  return h.toString(16);
 }
 function loadJSON(text) {
   let o;
