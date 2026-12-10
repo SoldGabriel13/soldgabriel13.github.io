@@ -661,6 +661,8 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
 </section>
 <section class="topic" id="h-particles" data-title="Fields and particles, seeing fields" hidden>
 <h3>Fields and particles, seeing fields</h3>
+          <p><b>Integral and integro-differential equations:</b> <code>past(x, s)</code> is the value variable (or helper) <code>x</code> had at time <code>s</code>, so memory integrals work inside <code>integral</code>: <code>x' = -integral(exp(-(t - s))*past(x, s), s, 0, t)</code>. A delay equation is just <code>x' = -past(x, t - 1)</code> (before t = 0 the history is the starting value). A helper may read its own past, which gives Volterra integral equations: <code>y = 1 - integral((t - s)*past(y, s), s, 0, t)</code>. <code>ddt(Phi)</code> is the time derivative of a variable or helper from its stored history (second order). Integrals with <code>past</code> use 96 points by default; give a fifth argument (up to 4096) for long or sharp kernels, or shorten the range, e.g. <code>max(0, t - 25)</code> to <code>t</code>.</p>
+          <p><b>Integrals over fields:</b> <code>line(F, (x(s), y(s)), s, from, to)</code> is the line integral &int;F&middot;dr along a path (a closed loop when it returns to its start); <code>flux(F, path, s, from, to)</code> is &int;F&middot;n dl with n pointing to the right of the direction of travel (outward for a counter-clockwise loop); <code>line(U, ...)</code> with a scalar field integrates U along the arc length. <code>area(U, region)</code> integrates a field over a region given as a condition in <code>x</code> and <code>y</code>, e.g. <code>area(B_z, (x-cx)^2 + (y-cy)^2 &lt; r^2)</code>; <code>area(U)</code> is the whole grid. A 3D field uses its x and y parts for <code>line</code> and <code>flux</code>. With these, all four Maxwell laws in integral form can be written and checked on the wave solver (see the example "Maxwell: the integral laws"): the loop and the region follow the parameters, and a moving loop is allowed (cached while nothing it depends on changes).</p>
           <p><b>Fields and particles:</b> <code>sample(E, px, py)</code> reads a field at any point (a vector field gives a vector), <code>fsum(U)</code> integrates a field over the grid and <code>fmax(U)</code> is its largest size. Both work in ordinary equations and helpers, for example <code>W = fsum(U)</code> to plot the total energy, or <code>v' = q*(sample(E, r.x, r.y) + cross(v, sample(B, r.x, r.y)))</code> for the Lorentz force. Particles feel the fields but do not push back on them. Choose what to show with the Show list above the scene (a vector offers its magnitude and each component), tick Arrows for direction, and set Range to fix the colour scale. Hover to read a value.</p>
           <p><b>Seeing several fields:</b> <b>Colour</b> paints one field as a heat map (a vector field's size is listed as <code>|v| (size)</code>, so it is never mistaken for the vector itself). Under it, <b>Arrows</b> draws any number of vector fields as arrows, each in its own colour, and <b>Contours</b> draws level lines of any number of scalar fields, dashed where negative. Hover the scene to read all of them at that point. <b>Points at</b> turns a vector field into particles: one dot per grid cell, placed at the position the vector gives, so a grid of cells becomes a cloud of independent bodies. Colour can be set to <code>none</code> to see only the arrows and contours.</p>
 </section>
@@ -733,6 +735,8 @@ solid abs(x) < 0.2 and y > 1 : absorb 3 for psi</pre>
             <tr><td><code>du/dx</code>, <code>d2u/dx2</code>, <code>∂²u/∂x∂y</code></td><td>space derivatives of a field, on the right of a field equation; same as <code>Dx(u)</code>, <code>Dxx(u)</code>, <code>Dxy(u)</code></td></tr>
             <tr><td><code>grad div curl lap Dx Dy Dxx Dyy Dxy</code></td><td>vector calculus on grid fields; the argument may be any expression (a hidden helper field _d1, _d2, … is created for it)</td></tr>
             <tr><td><code>adv(v, u)</code></td><td>advective derivative (v·∇)u of a scalar, vector or matrix field; v and u may be expressions</td></tr>
+            <tr><td><code>line(F, (x(s), y(s)), s, a, b)</code>, <code>flux(F, path, s, a, b)</code>, <code>area(U, region)</code></td><td>line integral, flux through a path, and area integral of a field</td></tr>
+            <tr><td><code>past(x, s)</code>, <code>ddt(x)</code></td><td>value of a variable at an earlier time (memory, delays, Volterra equations) and its time derivative</td></tr>
             <tr><td><code>sample(F, px, py)</code>, <code>fsum(U)</code>, <code>fmax(U)</code></td><td>read a field at a point, integrate it, or take its largest size</td></tr>
             <tr><td><code>const N = 5</code></td><td>a whole number usable in macros and grid sizes</td></tr>
             <tr><td><code>for i in 1..N</code> … <code>end</code></td><td>repeats lines with <code>{i}</code>, <code>{i+1}</code>, <code>{i-1}</code> replaced; nested: <code>for i in 1..N, j in 1..M</code>; one line: <code>for i in 1..N: x{i} = {i}</code></td></tr>
@@ -1097,6 +1101,80 @@ function compileExpr(src, resolve, ctx) {
       const fd = () => fieldDeriv(k, name);
       return irM(fd, { o: 'x', fn: fd, pure: true, key: 'fd' + k + name, code: 'fieldDeriv(' + k + ',"' + name + '")' });
     }
+    if (name === 'past' || name === 'ddt') {
+      p++;
+      const v = toks[p++];
+      if (!v || v.t !== 'id') throw new Error(name + (name === 'past' ? ' needs a variable name first, as in past(x, t - 1)' : ' needs a variable name, as in ddt(Phi)'));
+      let idx = res(v.v);
+      if (idx < 0 && ctx.hIdx && ctx.hIdx.has(v.v)) idx = ctx.hIdx.get(v.v);
+      if (idx < 1 || idx >= ctx.hBase + ctx.nH) throw new Error(name + ' works on state variables and helper values, and ' + (idx < 0 ? "'" + v.v + "' is not one" : "'" + v.v + "' is a parameter or time"));
+      if (!ctx.mem) { ctx.mem = new Map(); ctx.selfH = new Set(); }
+      if (!ctx.mem.has(idx)) ctx.mem.set(idx, ctx.mem.size);
+      const pos = ctx.mem.get(idx);
+      if (name === 'ddt') { expect(')'); return e => memDeriv(pos, e[0], e[idx]); }
+      expect(',');
+      const sv = cmp(); expect(')');
+      ctx.memUse = (ctx.memUse | 0) + 1;
+      if (ctx.curHelper === idx) ctx.selfH.add(idx);
+      return e => memAt(pos, sv(e), e[0], e[idx]);
+    }
+    if (ctx.fld && (name === 'linev' || name === 'lines' || name === 'fluxv')) {
+      p++;
+      const ks = [], nf = name === 'lines' ? 1 : 2;
+      for (let q = 0; q < nf; q++) {
+        const v = toks[p++];
+        if (!v || v.t !== 'id' || !ctx.fld.idx.has(v.v)) throw new Error(name.slice(0, -1) + ' needs field names first. Fields: ' + Array.from(ctx.fld.idx.keys()).join(', '));
+        ks.push(ctx.fld.idx.get(v.v)); expect(',');
+      }
+      let q = p, d = 0, commas = 0;
+      for (; q < toks.length; q++) {
+        const t0 = toks[q];
+        if (t0.t !== 'op') continue;
+        if (t0.v === '(') d++;
+        else if (t0.v === ')') { if (d === 0) break; d--; }
+        else if (t0.v === ',' && d === 0 && ++commas === 2) break;
+      }
+      const vt = toks[q + 1];
+      if (commas < 2 || !vt || vt.t !== 'id' || !toks[q + 2] || toks[q + 2].v !== ',') throw new Error('line and flux need the form line(F, (x(s), y(s)), s, from, to)');
+      const sl = ctx.alloc(), saved = res, deps = [];
+      res = n => { if (n === vt.v) return sl; const i = saved(n); if (i >= 0 && !deps.includes(i)) deps.push(i); return i; };
+      const X = cmp(); expect(','); const Y = cmp();
+      expect(','); p++; expect(',');
+      const lo = cmp(); expect(',');
+      const hi = cmp();
+      let np = null;
+      if (isOp(',')) { p++; np = cmp(); }
+      res = saved;
+      expect(')');
+      const kind = name === 'linev' ? 0 : name === 'fluxv' ? 1 : 2, k1 = ks[0], k2 = ks.length > 1 ? ks[1] : -1;
+      let poly = null, sig = null;       // the path is rebuilt only when something it depends on has changed
+      return e => {
+        let same = poly !== null;
+        for (let i = 0; same && i < deps.length; i++) if (e[deps[i]] !== sig[i]) same = false;
+        if (!same) { poly = linePoly(X, Y, sl, lo(e), hi(e), np ? np(e) : 0, e); sig = deps.map(i => e[i]); }
+        return fieldLine(kind, k1, k2, poly);
+      };
+    }
+    if (ctx.fld && name === 'area') {
+      p++;
+      const v = toks[p++];
+      if (!v || v.t !== 'id' || !ctx.fld.idx.has(v.v)) throw new Error('area needs a field name first, as in area(rho, x^2 + y^2 < 4). Fields: ' + Array.from(ctx.fld.idx.keys()).join(', '));
+      const k = ctx.fld.idx.get(v.v);
+      const sx = ctx.alloc(), sy = ctx.alloc(), deps = [], saved = res;
+      if (isOp(')')) { p++; let all = null; return e => { if (!all) all = areaMask(() => 1, sx, sy, e); return fieldAreaSum(k, all); }; }
+      expect(',');
+      res = n => { if (n === 'x') return sx; if (n === 'y') return sy; const i = saved(n); if (i >= 0 && !deps.includes(i)) deps.push(i); return i; };
+      const cond = cmp();
+      res = saved;
+      expect(')');
+      let mk = null, sig = null;
+      return e => {
+        let same = mk !== null;
+        for (let i = 0; same && i < deps.length; i++) if (e[deps[i]] !== sig[i]) same = false;
+        if (!same) { mk = areaMask(cond, sx, sy, e); sig = deps.map(i => e[i]); }
+        return fieldAreaSum(k, mk);
+      };
+    }
     if (name === 'D') {
       p++;
       const saved = res;
@@ -1140,7 +1218,9 @@ function compileExpr(src, resolve, ctx) {
       }
       const slot = ctx.alloc(), saved = res;
       res = n => (n === vt.v ? slot : saved(n));
+      const m0 = ctx.memUse | 0;
       const ex = cmp();
+      const usesPast = (ctx.memUse | 0) > m0;
       res = saved;
       expect(','); p++; expect(',');
       const lo = cmp(); expect(',');
@@ -1149,12 +1229,18 @@ function compileExpr(src, resolve, ctx) {
       if (isOp(',')) { p++; np = cmp(); }
       expect(')');
       return e => {
-        const a = lo(e), b = hi(e), n = np ? Math.min(64, Math.max(2, Math.round(np(e)))) : 16, g = gauss(n);
-        const c = (a + b) / 2, h = (b - a) / 2, old = e[slot];
+        const a = lo(e), b = hi(e), nn = np ? Math.min(4096, Math.max(2, Math.round(np(e)))) : (usesPast ? 96 : 16), old = e[slot];
         let s = 0;
-        for (let k = 0; k < n; k++) { e[slot] = c + h * g.x[k]; s += g.w[k] * ex(e); }
+        if (nn <= 64) {
+          const g = gauss(nn), c = (a + b) / 2, h = (b - a) / 2;
+          for (let k = 0; k < nn; k++) { e[slot] = c + h * g.x[k]; s += g.w[k] * ex(e); }
+          s *= h;
+        } else {                                    // long ranges (history integrals): composite 16-point Gauss rule
+          const P = Math.ceil(nn / 16), g = gauss(16), hp = (b - a) / P, h = hp / 2;
+          for (let q = 0; q < P; q++) { const c = a + (q + 0.5) * hp; let sq = 0; for (let k = 0; k < 16; k++) { e[slot] = c + h * g.x[k]; sq += g.w[k] * ex(e); } s += sq * h; }
+        }
         e[slot] = old;
-        return h * s;
+        return s;
       };
     }
     if (ctx.fns.has(name)) {
@@ -1820,6 +1906,31 @@ function vparse(src, ctx) {
         return name === 're' ? a : S('0', 5);
       }
       if (name === 'conj') { need(1, 'conj'); const a = toC(args[0], 'conj'); return cxv(a.c[0], { s: '-' + R(a.c[1], 2), p: 3 }); }
+      if (name === 'past' || name === 'ddt') {
+        need(name === 'ddt' ? 1 : 2, name);
+        const a = args[0];
+        if (a.shape) throw new Error(name + ' takes a variable or a vector of variables, not a matrix');
+        const nmv = c => { if (RE_FNAME.test(c.s)) return c.s; throw new Error(name + ' needs a variable name, as in ' + (name === 'past' ? 'past(x, t - 1)' : 'ddt(Phi)') + '. Give a quantity a name first, then use that name'); };
+        const rest = name === 'past' ? ', ' + one(args[1], 'past').s : '';
+        return { n: a.n, cx: a.cx, c: a.c.map(q => ({ s: name + '(' + nmv(q) + rest + ')', p: 5 })) };
+      }
+      if (name === 'line' || name === 'flux') {
+        if (args.length < 5 || args.length > 6) throw new Error(name + '(F, path, s, from, to) needs a field, a point (x(s), y(s)) for the path, the variable s and its two ends');
+        const F = args[0], P = args[1];
+        if (P.n !== 2 || P.cx || P.shape) throw new Error('The path of ' + name + ' is a point that depends on s, such as (cx + r*cos(s), cy + r*sin(s))');
+        const nmF = c => { if (RE_FNAME.test(c.s)) return c.s; if (ctx.aux) return ctx.aux(c.s); throw new Error(name + ' needs a field name, as in ' + name + '(E, ...). For an expression, define it as a field first'); };
+        const rest = args.slice(2).map(a => one(a, name).s).join(', '), path = P.c[0].s + ', ' + P.c[1].s;
+        if (F.cx || F.shape) throw new Error(name + ' takes a real field, scalar or vector');
+        if (F.n === 2 || F.n === 3) return S((name === 'line' ? 'linev(' : 'fluxv(') + nmF(F.c[0]) + ', ' + nmF(F.c[1]) + ', ' + path + ', ' + rest + ')', 5);
+        if (F.n === 1 && name === 'line') return S('lines(' + nmF(F.c[0]) + ', ' + path + ', ' + rest + ')', 5);
+        throw new Error(name === 'flux' ? 'flux needs a vector field such as E or B (a 3D field uses its x and y parts)' : 'line needs a field, scalar or vector');
+      }
+      if (name === 'area') {
+        if (args.length < 1 || args.length > 2) throw new Error('area(U) or area(U, region): U is a field and the region is a condition in x and y, such as x^2 + y^2 < 4');
+        const U = args[0];
+        if (U.n !== 1 || U.cx || U.shape || !RE_FNAME.test(U.c[0].s)) throw new Error('area needs the name of a scalar field. For a vector component write E_x or E.x');
+        return S('area(' + U.c[0].s + (args.length > 1 ? ', ' + one(args[1], 'area').s : '') + ')', 5);
+      }
       if (name === 'arg') { need(1, 'arg'); return S(ang(toC(args[0], 'arg')), 5); }
       if (name === 'adv') {
         need(2, 'adv'); const v = args[0], u = args[1];
@@ -2289,6 +2400,129 @@ function fieldReduce(k, isSum) {
   c.v.set(key, r);
   return r;
 }
+
+// ===== memory for integro-differential and delay equations: past(x, s) and ddt(x) read the stored history of a variable =====
+const MEM = { t: new Float64Array(2048), c: [], slot: [], n: 0, cap: 1 << 20 };
+function memReset(slots) {
+  MEM.slot = (slots || []).slice(); MEM.n = 0; MEM.t = new Float64Array(2048); MEM.c = MEM.slot.map(() => new Float64Array(2048));
+}
+function memPush(t, env) {
+  const k = MEM.slot.length;
+  if (!k) return;
+  let n = MEM.n;
+  if (n === MEM.t.length) {
+    if (n >= MEM.cap) {           // full: keep every second old sample (the recent history stays dense)
+      const keep = (n >> 1) + 1, T = MEM.t;
+      for (let i = 1; i < keep - 1; i++) T[i] = T[2 * i];
+      for (const a of MEM.c) for (let i = 1; i < keep - 1; i++) a[i] = a[2 * i];
+      T[keep - 1] = T[n - 1]; for (const a of MEM.c) a[keep - 1] = a[n - 1];
+      n = MEM.n = keep;
+    } else {
+      const nt = new Float64Array(n * 2); nt.set(MEM.t); MEM.t = nt;
+      MEM.c = MEM.c.map(a => { const b = new Float64Array(n * 2); b.set(a); return b; });
+    }
+  }
+  MEM.t[n] = t;
+  for (let j = 0; j < k; j++) MEM.c[j][n] = env[MEM.slot[j]];
+  MEM.n = n + 1;
+}
+// value of variable number `pos` at time s; (tc, vc) is the current time and value, used for the part of the interval not stored yet
+function memAt(pos, s, tc, vc) {
+  const n = MEM.n, T = MEM.t, V = MEM.c[pos];
+  if (n === 0 || !V) return vc;
+  const tl = T[n - 1];
+  if (s >= tl) {
+    if (s >= tc || !(tc > tl)) return s >= tc ? vc : V[n - 1];
+    return V[n - 1] + (s - tl) / (tc - tl) * (vc - V[n - 1]);
+  }
+  if (s <= T[0]) return V[0];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= s) lo = mid; else hi = mid; }
+  if (n < 4) return V[lo] + (s - T[lo]) / (T[hi] - T[lo]) * (V[hi] - V[lo]);
+  let i0 = lo - 1; if (i0 < 0) i0 = 0; if (i0 > n - 4) i0 = n - 4;
+  const t0 = T[i0], t1 = T[i0 + 1], t2 = T[i0 + 2], t3 = T[i0 + 3];
+  const l0 = (s - t1) * (s - t2) * (s - t3) / ((t0 - t1) * (t0 - t2) * (t0 - t3));
+  const l1 = (s - t0) * (s - t2) * (s - t3) / ((t1 - t0) * (t1 - t2) * (t1 - t3));
+  const l2 = (s - t0) * (s - t1) * (s - t3) / ((t2 - t0) * (t2 - t1) * (t2 - t3));
+  const l3 = (s - t0) * (s - t1) * (s - t2) / ((t3 - t0) * (t3 - t1) * (t3 - t2));
+  return V[i0] * l0 + V[i0 + 1] * l1 + V[i0 + 2] * l2 + V[i0 + 3] * l3;
+}
+// d/dt by a backward difference of second order through the last stored samples
+function memDeriv(pos, tc, vc) {
+  const n = MEM.n, T = MEM.t, V = MEM.c[pos];
+  if (n < 2 || !V) return 0;
+  let ta, va, tb, vb, tcc, vcc;
+  if (tc > T[n - 1] + 1e-12 * Math.max(1, Math.abs(tc))) { ta = tc; va = vc; tb = T[n - 1]; vb = V[n - 1]; tcc = T[n - 2]; vcc = V[n - 2]; }
+  else { if (n < 3) return (V[n - 1] - V[n - 2]) / (T[n - 1] - T[n - 2]); ta = T[n - 1]; va = V[n - 1]; tb = T[n - 2]; vb = V[n - 2]; tcc = T[n - 3]; vcc = V[n - 3]; }
+  const d1 = (va - vb) / (ta - tb), d2 = ((vb - vcc) / (tb - tcc));
+  return d1 + (d1 - d2) / (ta - tcc) * (ta - tb);
+}
+// bilinear read of a stored field without any GPU hook (the caller syncs the field first); 0 outside the grid
+function fieldBil(a, px, py) {
+  const nx = FRT.nx, ny = FRT.ny, fx = (px - FRT.x0) / FRT.dx, fy = (py - FRT.y0) / FRT.dy;
+  if (!(fx >= -1e-9 && fy >= -1e-9 && fx <= nx - 1 + 1e-9 && fy <= ny - 1 + 1e-9)) return 0;
+  if (nx < 2 || ny < 2) return a[0];
+  const i0 = Math.min(nx - 2, Math.max(0, Math.floor(fx))), j0 = Math.min(ny - 2, Math.max(0, Math.floor(fy))), u = fx - i0, v = fy - j0, r0 = j0 * nx + i0, r1 = r0 + nx;
+  return (a[r0] * (1 - u) + a[r0 + 1] * u) * (1 - v) + (a[r1] * (1 - u) + a[r1 + 1] * u) * v;
+}
+// line integrals along a path (X(s), Y(s)): kind 0 = F . dr, 1 = F . n dl (n points to the right of the direction of travel, so outward for a counter-clockwise loop), 2 = U dl
+function linePoly(X, Y, sl, a, b, np, e) {
+  const old = e[sl];
+  const fill = (N, xs, ys) => { const st = (b - a) / N; for (let i = 0; i <= N; i++) { e[sl] = a + st * i; xs[i] = X(e); ys[i] = Y(e); } };
+  let N = np > 0 ? Math.min(4096, Math.max(2, Math.round(np))) : 64, xs = new Float64Array(N + 1), ys = new Float64Array(N + 1);
+  fill(N, xs, ys);
+  if (!(np > 0)) {
+    let L = 0; for (let i = 0; i < N; i++) L += Math.hypot(xs[i + 1] - xs[i], ys[i + 1] - ys[i]);
+    const want = Math.min(4096, Math.max(64, Math.ceil(L / (0.5 * Math.min(FRT.dx, FRT.ny > 1 ? FRT.dy : FRT.dx)))));
+    if (Number.isFinite(L) && want > N * 1.3) { N = want; xs = new Float64Array(N + 1); ys = new Float64Array(N + 1); fill(N, xs, ys); }
+  }
+  e[sl] = old;
+  return { N, xs, ys };
+}
+function fieldLine(kind, k1, k2, P) {
+  if (!FRT.arr[k1] || (kind < 2 && !FRT.arr[k2])) return 0;
+  if (GPUHOOK.sync) { GPUHOOK.sync(k1); if (kind < 2) GPUHOOK.sync(k2); }
+  const A1 = FRT.arr[k1], A2 = kind < 2 ? FRT.arr[k2] : null, N = P.N, xs = P.xs, ys = P.ys;
+  let sum = 0;
+  for (let i = 0; i < N; i++) {
+    const dx = xs[i + 1] - xs[i], dy = ys[i + 1] - ys[i], mx = 0.5 * (xs[i] + xs[i + 1]), my = 0.5 * (ys[i] + ys[i + 1]);
+    if (kind === 2) sum += fieldBil(A1, mx, my) * Math.hypot(dx, dy);
+    else if (kind === 0) sum += fieldBil(A1, mx, my) * dx + fieldBil(A2, mx, my) * dy;
+    else sum += fieldBil(A1, mx, my) * dy - fieldBil(A2, mx, my) * dx;
+  }
+  return Number.isFinite(sum) ? sum : 0;
+}
+// area integral over the region where cond(x, y) holds: every grid point carries the fraction of its cell that lies in the region
+function areaMask(cond, sx, sy, e) {
+  const nx = FRT.nx, ny = FRT.ny, x0 = FRT.x0, y0 = FRT.y0, dx = FRT.dx, dy = FRT.dy, hx = dx / 2, hy = (ny > 1 ? dy : 1) / 2, S = 4;
+  const idx = [], w = [], so = [e[sx], e[sy]];
+  const test = (x, y) => { e[sx] = x; e[sy] = y; return cond(e) > 0.5; };
+  for (let j = 0; j < ny; j++) {
+    const y = y0 + j * dy, wy = (ny > 1 && (j === 0 || j === ny - 1)) ? 0.5 : 1;
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + i * dx, wx = (nx > 1 && (i === 0 || i === nx - 1)) ? 0.5 : 1;
+      const c0 = test(x, y), c1 = test(x - hx, y - hy), c2 = test(x + hx, y - hy), c3 = test(x - hx, y + hy), c4 = test(x + hx, y + hy);
+      let f;
+      if (c0 && c1 && c2 && c3 && c4) f = 1;
+      else if (!c0 && !c1 && !c2 && !c3 && !c4) { f = 0; let any = false; for (let a = 0; a < S && !any; a++) for (let q = 0; q < S; q++) if (test(x + ((a + 0.5) / S - 0.5) * dx, y + ((q + 0.5) / S - 0.5) * 2 * hy)) { any = true; break; } if (!any) continue; }
+      else f = -1;
+      if (f < 0 || (f === 0)) { let cnt = 0; for (let a = 0; a < S; a++) for (let q = 0; q < S; q++) if (test(x + ((a + 0.5) / S - 0.5) * dx, y + ((q + 0.5) / S - 0.5) * 2 * hy)) cnt++; f = cnt / (S * S); }
+      if (f > 0) { idx.push(j * nx + i); w.push(f * wx * wy); }
+    }
+  }
+  e[sx] = so[0]; e[sy] = so[1];
+  return { idx: Int32Array.from(idx), w: Float64Array.from(w) };
+}
+function fieldAreaSum(k, mk) {
+  const a = FRT.arr[k];
+  if (!a) return 0;
+  if (!mk) return fieldReduce(k, true);
+  if (GPUHOOK.sync) GPUHOOK.sync(k);
+  let r = 0; const I = mk.idx, W = mk.w;
+  for (let q = 0; q < I.length; q++) r += a[I[q]] * W[q];
+  r *= FRT.dx * (FRT.ny > 1 ? FRT.dy : 1);
+  return Number.isFinite(r) ? r : 0;
+}
 function fieldFill(env, g, c) { const sl = g.slot, arr = FRT.arr; for (let k = 0; k < sl.length; k++) env[sl[k]] = arr[k][c]; }
 function fieldPass(m, k, fn, h, mode) {
   // mode 0: a = fn(env) (initial value / helper); mode 1: a += h * fn(env) through a temporary (so neighbours are read consistently)
@@ -2612,7 +2846,7 @@ function buildModel(T0) {
   X.errs.forEach(e => err(e.k, e.line, e.msg));
   const di = detectInd(T.eq), ind = di.ind;
   if (di.error) err('eq', di.error.line, di.error.msg);
-  const reserved = n => n === ind || n === 'D' || n === 'integral' || n === 'runs' || n === 'rand' || n === 'randn' || n === 'randint' || FIELD_FN.has(n) || has(FUNCS, n) || has(CONSTS, n);
+  const reserved = n => n === ind || n === 'D' || n === 'integral' || n === 'past' || n === 'ddt' || n === 'line' || n === 'flux' || n === 'area' || n === 'linev' || n === 'lines' || n === 'fluxv' || n === 'runs' || n === 'rand' || n === 'randn' || n === 'randint' || FIELD_FN.has(n) || has(FUNCS, n) || has(CONSTS, n);
 
   const odes = [], helpers = [], implicit = [];
   let stopDef = null;
@@ -2705,7 +2939,7 @@ function buildModel(T0) {
 
   // user functions and vector fields: f(a, b) = expr, F(x, y) = (fx, fy)
   const fns = new Map(), fieldDefs = [], shadeDefs = [];
-  const ctx = { fns, alloc, hBase, nH, fld: null, lists: new Map() };
+  const ctx = { fns, alloc, hBase, nH, fld: null, lists: new Map(), mem: null, selfH: null, curHelper: -1, hIdx: new Map(), memUse: 0 };
   const listDecls = [];
   let seedVal = null;
   for (const raw of (T.acts || '').split('\n')) {
@@ -2816,7 +3050,9 @@ function buildModel(T0) {
   }
 
   const helperFns = [], helperNames = [];
+  helpers.forEach((h, j) => { ctx.hIdx.set(h.name, hBase + j); });
   helpers.forEach((h, j) => {
+    ctx.curHelper = hBase + j;
     try {
       if (reserved(h.name)) throw new Error("'" + h.name + "' is a built-in name");
       if (defined.has(h.name)) throw new Error("'" + h.name + "' is already used");
@@ -2827,6 +3063,7 @@ function buildModel(T0) {
       scope.set(h.name, hBase + j);
     } catch (e) { err('eq', h.line, e.message); }
   });
+  ctx.curHelper = -1;
 
   const rhs = new Array(nS).fill(null);
   for (let i = 0; i < nExplicit; i++) {
@@ -3072,10 +3309,19 @@ function buildModel(T0) {
       return { errors, model: null };
     }
   }
+  const selfH = ctx.selfH ? Array.from(ctx.selfH) : [];
+  const memSlots = ctx.mem ? Array.from(ctx.mem.keys()) : [];
   const snapshot = function (t, y) {
     env[0] = t;
     for (let i = 0; i < nS; i++) env[1 + i] = y[i];
     for (let j = 0; j < nH; j++) env[hBase + j] = helperFns[j](env);
+    if (selfH.length) {                     // a helper that reads its own past (Volterra integral equations): iterate until it settles
+      for (let it = 0; it < 6; it++) {
+        let moved = false;
+        for (let j = 0; j < nH; j++) { const v = helperFns[j](env), o = env[hBase + j]; if (!(Math.abs(v - o) <= 1e-12 * (1 + Math.abs(v)))) moved = true; env[hBase + j] = v; }
+        if (!moved) break;
+      }
+    }
   };
   const seriesNames = stateNames.concat(helperNames);
   const serIdx = [];
@@ -3084,7 +3330,7 @@ function buildModel(T0) {
   return {
     errors,
     model: {
-      ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns, chain, rhs, nI,
+      memSlots, memHelp: memSlots.some(i => i >= hBase), ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns, chain, rhs, nI,
       params: params.map((p, j) => ({ name: p.name, src: p.src, slot: pBase + j, value: env[pBase + j] })),
       shapes, runsSlot, lists: listDecls, seed: seedVal, ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
     }
@@ -3936,6 +4182,144 @@ const PRESET_JSON = [
       "U = 0.5*(dot(E, E) + c^2*dot(B, B))"
     ],
     "settings": {"dt":0.05,"speed":1,"window":30,"trail":0,"joinPoints":false,"fieldView":{"show":"E_z","arrows":false,"range":0},"show":["W"]}
+  },
+  {
+    "id": "maxwell-integral",
+    "name": "Maxwell: the integral laws, checked on the wave solver (fields)",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [
+      "W = fsum(U)",
+      "",
+      "# Faraday:  the emf around the loop equals minus the rate of change of the magnetic flux through it",
+      "emf = line(E, (cx + r*cos(s), cy + r*sin(s)), s, 0, 2*pi)",
+      "PhiB = area(B_z, (x - cx)^2 + (y - cy)^2 < r^2)",
+      "nFlux = -ddt(PhiB)",
+      "faraday = emf - nFlux",
+      "",
+      "# Ampere-Maxwell:  c^2 times the circulation of B = current through the loop + rate of change of the electric flux",
+      "circB = c^2*line(B, (cx + r*cos(s), cy + r*sin(s)), s, 0, 2*pi)",
+      "PhiE = area(E_z, (x - cx)^2 + (y - cy)^2 < r^2)",
+      "Iz = area(J_z, (x - cx)^2 + (y - cy)^2 < r^2)",
+      "drive = ddt(PhiE) + Iz",
+      "ampere = circB - drive",
+      "",
+      "# Gauss for B: no magnetic flux leaves the loop (in the plane)",
+      "gaussB = flux(B, (cx + r*cos(s), cy + r*sin(s)), s, 0, 2*pi)",
+      "# Gauss for E: the in-plane flux of E out of the loop equals the area integral of div(E) inside it",
+      "outE = flux(E, (cx + r*cos(s), cy + r*sin(s)), s, 0, 2*pi)",
+      "divE = area(U2, (x - cx)^2 + (y - cy)^2 < r^2)",
+      "gaussE = outE - divE"
+    ],
+    "functions": [],
+    "parameters": [
+      "c = 1",
+      "w = 3",
+      "I0 = 6",
+      "K = 8",
+      "s2 = 0.1",
+      "",
+      "# the loop",
+      "cx = 0",
+      "cy = 0",
+      "r = 2"
+    ],
+    "initial": [],
+    "draw": [
+      "circle loop: cx, cy, r"
+    ],
+    "actions": [],
+    "fields": [
+      "grid 96 x 96 on -6..6, -6..6",
+      "boundary absorb 10 6",
+      "vector E, B",
+      "J = exp(-(x^2 + y^2)/s2)*(-K*y*cos(w*t), K*x*cos(w*t), I0*sin(w*t))",
+      "B' = -curl(E)",
+      "E' = c^2*curl(B) - J",
+      "U = 0.5*(dot(E, E) + c^2*dot(B, B))",
+      "U2 = div(E)"
+    ],
+    "settings": {
+      "dt": 0.02,
+      "speed": 1,
+      "window": 30,
+      "trail": 0,
+      "joinPoints": false,
+      "show": [
+        "emf",
+        "nFlux",
+        "faraday"
+      ],
+      "phase": [
+        "emf",
+        "nFlux"
+      ],
+      "fieldView": {
+        "show": "B_z",
+        "vectors": [],
+        "contours": [],
+        "points": [],
+        "arrows": false,
+        "range": 0
+      },
+      "layout": {
+        "gpu": true,
+        "gpuLag": 1
+      }
+    }
+  },
+  {
+    "id": "memory-equations",
+    "name": "Memory: integro-differential, delay and Volterra integral equations",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [
+      "# 1. Integro-differential equation with an exponential memory kernel. past(x, s) is the value x had at time s.",
+      "x' = -integral(exp(-(t - s))*past(x, s), s, max(0, t - 25), t, 128)",
+      "# it is the same motion as x'' + x' + x = 0, written as two ordinary equations:",
+      "a' = b",
+      "b' = -a - b",
+      "diff = x - a",
+      "",
+      "# 2. Delay equation (Hutchinson): growth slowed by the population `lag` ago. The history before t = 0 is the starting value.",
+      "N' = r*N*(1 - past(N, t - lag)/Kc)",
+      "",
+      "# 3. Volterra integral equation of the second kind (no derivative at all): y(t) = 1 - integral of (t - s) y(s),  solved by y = cos(t)",
+      "y = 1 - integral((t - s)*past(y, s), s, 0, t, 160)",
+      "errY = y - cos(t)"
+    ],
+    "functions": [],
+    "parameters": [
+      "r = 1.5",
+      "lag = 1.5",
+      "Kc = 1"
+    ],
+    "initial": [
+      "x = 1",
+      "a = 1",
+      "b = 0",
+      "N = 0.5"
+    ],
+    "draw": [],
+    "actions": [],
+    "fields": [],
+    "settings": {
+      "dt": 0.01,
+      "speed": 1,
+      "window": 40,
+      "trail": 0,
+      "joinPoints": false,
+      "show": [
+        "x",
+        "a",
+        "N",
+        "y"
+      ],
+      "phase": [
+        "N",
+        "x"
+      ]
+    }
   },
   {
     "id": "cavity",
@@ -4887,6 +5271,11 @@ function callTex(n, lei) {
   if (nA === 2 && f === 'angle') return { s: '\\angle' + paren(list), p: 5 };
   if (nA === 2 && f === 'sample') return { s: A[0].s + paren(A[1].s), p: 5 };
   if (nA === 3 && f === 'sample') return { s: A[0].s + paren(A[1].s + ',\\ ' + A[2].s), p: 5 };
+  if (f === 'past' && nA === 2) return { s: A[0].s + paren(A[1].s), p: 5 };
+  if (f === 'ddt' && nA === 1) return { s: '\\frac{\\mathrm{d}}{\\mathrm{d}t}\\,' + wrapP(A[0], 2), p: 4 };
+  if (f === 'lines' && (nA === 6 || nA === 7)) return { s: '\\int_{' + A[4].s + '}^{' + A[5].s + '} ' + wrapP(A[0], 2) + '\\,\\mathrm{d}\\ell', p: 1.5 };
+  if ((f === 'linev' || f === 'fluxv') && (nA === 7 || nA === 8)) return { s: '\\int_{' + A[5].s + '}^{' + A[6].s + '}\\left(' + A[0].s + ',\\ ' + A[1].s + '\\right)' + (f === 'linev' ? '\\cdot\\mathrm{d}\\mathbf{r}' : '\\cdot\\mathbf{n}\\,\\mathrm{d}\\ell'), p: 1.5 };
+  if (f === 'area' && nA === 2) return { s: '\\iint_{' + A[1].s + '} ' + wrapP(A[0], 2) + '\\,\\mathrm{d}A', p: 1.5 };
   if (nA === 1 && f === 'fsum') return { s: '\\iint ' + wrapP(A[0], 2) + '\\,\\mathrm{d}A', p: 1.5 };
   if (nA === 1 && f === 'fmax') return { s: '\\max_{\\Omega}' + paren(A[0].s), p: 5 };
   if (f === 'abs' && nA === 1 && isV(n.args[0])) return { s: normTex(A[0].s), p: 5 };
@@ -5237,8 +5626,15 @@ function record() {
     sim.dy.forEach(a => a.splice(0, cut));
   }
 }
+function memStore() {
+  const m = model;
+  if (!m || !m.memSlots.length) return;
+  if (m.memHelp) m.snapshot(sim.t, sim.y); else for (const sl of m.memSlots) m.env[sl] = sim.y[sl - 1];
+  memPush(sim.t, m.env);
+}
 function resetSim() {
   sim = newSim(model);
+  memReset(model.memSlots);
   model.params.forEach(p => { model.env[p.slot] = p.value; });
   model.env[model.runsSlot] = DATA.runs;
   syncSliders();
@@ -5248,6 +5644,7 @@ function resetSim() {
   setStatus('');
   evLog = []; els.evLog.textContent = '';
   record();
+  memStore();
   initEvents();
   dirty = true;
 }
@@ -5409,6 +5806,7 @@ function advanceCore(n, gpu) {
     }
     rk4(model, sim.t, sim.y, dt, s);
     sim.t += dt; sim.steps++;
+    if (model.memSlots.length) memStore();
     for (let j = 0; j < nS; j++) {
       if (!(Math.abs(sim.y[j]) < 1e12)) { halt('diverged'); return; }
     }
@@ -5798,6 +6196,7 @@ function applyModel(kind) {
   if (LOCK.on) lockCompile(m); else if (LOCK.info) { LOCK.info = null; lockInfoShow(); }
   dataSync(m.lists, m.seed);
   gpuAttach(m);
+  if (same && MEM.slot.join() !== m.memSlots.join()) { memReset(m.memSlots); memStore(); }
   if (kind === 'params' && same) {
     if (sim.evs.length !== m.events.length) initEvents();
   } else if (kind === 'draw' && same) {
