@@ -646,7 +646,7 @@ B' = -curl(E)
 E' = c^2*curl(B) - J
 U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
           <p>The <code>grid</code> line sets the number of points and the region. <code>scalar u</code> declares scalar fields and <code>vector E, B</code> vector ones (3 components; <code>vector E[2]</code> for 2). Equations with a prime are applied at every grid point and can use <code>x</code>, <code>y</code> (also <code>gx</code>, <code>gy</code> if a variable already has that name), <code>t</code>, parameters and your ordinary variables. <code>u'' = c^2*lap(u)</code> is a wave equation. <code>init E = (0, 0, exp(-(x^2+y^2)))</code> sets the starting field. A plain <code>name = ...</code> is a helper field recomputed each step (sources, energy density, <code>E = -grad(phi)</code>).</p>
-          <p><b>Time stepping:</b> equations run in the order written and each sees the latest values, so write <code>B'</code> before <code>E'</code>. Keep <code>dt</code> below the grid spacing divided by the wave speed or the grid blows up (you get a message). <b>Boundaries:</b> <code>reflect</code> (default), <code>wall</code> (fields forced to zero at the edge, loses some energy), <code>periodic</code>, <code>absorb [width in cells] [strength]</code>, or <code>extrapolate</code> (alias <code>free</code>), which continues the field in a straight line past the edge so derivatives there are one-sided: use it for free ends of ropes and rods. <b>Shapes:</b> <code>solid COND : KIND</code> marks every point where COND &gt; 0 (a comparison such as <code>(x-2)^2 + y^2 &lt; 1</code> works) as an obstacle; <code>domain COND : KIND</code> does the opposite, keeping only that region alive. KIND is <code>wall</code> (field = 0), <code>fixed VALUE</code> (a source or a held temperature; VALUE may use x, y, t and parameters), <code>neumann</code> (field copies its free neighbours, a hard reflecting wall with no flux) or <code>absorb STRENGTH</code> (damping, which may grow with x and y). Add <code>for u, v</code> to affect only some fields. Shapes can move, since COND may use t and parameters. Obstacles show in grey. <b>Pins:</b> for a vector, give a list, as in <code>solid x &lt; 0.1 : fixed (x, 0) for r</code>. <b>Lines:</b> <code>grid 100 on 0..9</code> makes a 1D grid (ropes, strings, rods) and <code>sample(F, x)</code> may leave y out. <b>Drawing a field:</b> a line in the Drawn points box such as <code>curve rope: r</code> draws a vector field as a curve through its values (a scalar field is drawn as value against x, a complex field in the complex plane); add a second item, <code>curve rope: r, 0.5</code>, to choose a row of a 2D grid.</p>
+          <p><b>Time stepping:</b> equations run in the order written and each sees the latest values, so write <code>B'</code> before <code>E'</code>. That is first order in time: <code>B</code> and <code>E</code> sit half a step apart. Add the line <code>scheme verlet</code> for second order: the equations are applied as half steps and a full step (velocity Verlet, the Yee leapfrog), so all fields are at the same time, which matters when you compare them, as in the integral laws. It costs one extra pass per step, less when nothing reads the fields every step. Keep <code>dt</code> below the grid spacing divided by the wave speed or the grid blows up (you get a message). <b>Boundaries:</b> <code>reflect</code> (default), <code>wall</code> (fields forced to zero at the edge, loses some energy), <code>periodic</code>, <code>absorb [width in cells] [strength]</code>, or <code>extrapolate</code> (alias <code>free</code>), which continues the field in a straight line past the edge so derivatives there are one-sided: use it for free ends of ropes and rods. <b>Shapes:</b> <code>solid COND : KIND</code> marks every point where COND &gt; 0 (a comparison such as <code>(x-2)^2 + y^2 &lt; 1</code> works) as an obstacle; <code>domain COND : KIND</code> does the opposite, keeping only that region alive. KIND is <code>wall</code> (field = 0), <code>fixed VALUE</code> (a source or a held temperature; VALUE may use x, y, t and parameters), <code>neumann</code> (field copies its free neighbours, a hard reflecting wall with no flux) or <code>absorb STRENGTH</code> (damping, which may grow with x and y). Add <code>for u, v</code> to affect only some fields. Shapes can move, since COND may use t and parameters. Obstacles show in grey. <b>Pins:</b> for a vector, give a list, as in <code>solid x &lt; 0.1 : fixed (x, 0) for r</code>. <b>Lines:</b> <code>grid 100 on 0..9</code> makes a 1D grid (ropes, strings, rods) and <code>sample(F, x)</code> may leave y out. <b>Drawing a field:</b> a line in the Drawn points box such as <code>curve rope: r</code> draws a vector field as a curve through its values (a scalar field is drawn as value against x, a complex field in the complex plane); add a second item, <code>curve rope: r, 0.5</code>, to choose a row of a 2D grid.</p>
           <p><b>GPU:</b> field equations run as shaders on the graphics card, with the same fixed <code>dt</code> (the GPU box above the scene switches it off). Values are 32-bit there, so results differ from the CPU by about 1e-6. Using <code>fsum</code>, <code>fmax</code>, <code>D</code> or <code>integral</code> inside a field equation falls back to the CPU, and the note beside the box says why.</p>
 </section>
 <section class="topic" id="h-operators" data-title="Operators and derivative notation" hidden>
@@ -672,6 +672,7 @@ U = 0.5*(dot(E, E) + c^2*dot(B, B))</pre>
 </section>
 <section class="topic" id="h-data" data-title="Data and random numbers" hidden>
 <h3>Data and random numbers</h3>
+          <p><b>Fredholm integral equations:</b> in the Functions box, <code>solve y(x) on 0..1 = cos(3*x) + lam*integral(exp(-(x - s)^2)*y(s), s, 0, 1, 32)</code> finds the function <code>y</code> that satisfies the equation (second kind, linear or nonlinear, such as <code>z(s)^2</code> inside the integral). It uses the Nyström method: Gauss-Legendre nodes (<code>nodes 48</code> changes the default 32) and Newton iteration, so it is accurate to many digits for smooth kernels. After that <code>y(x)</code> is an ordinary function you can use anywhere, including a field line such as <code>u = y(x)</code> to draw it with <code>curve</code>. It is solved again whenever a parameter, time or state it depends on changes. Use the same node count in <code>integral(...)</code> as in <code>nodes</code> for the textbook Nyström rule; other counts also work.</p>
           <p><b>Data and random numbers:</b> in the Actions box, <code>list hits[2] max 5000</code> makes a list of (x, y) pairs (<code>seed 7</code> fixes the random numbers). <code>push hits x, y</code> adds an entry, <code>clear hits</code> empties it and <code>restart</code> starts the run over without losing the lists. <code>pick(rho)</code> draws a random position of a grid field with probability proportional to it, so <code>at 2.6: push hits pick(screen); restart</code> sends one electron per run and builds up the pattern. In equations you can use <code>rand()</code>, <code>randn()</code>, <code>randint(n)</code>, <code>runs</code> (the number of restarts) and <code>len, mean, std, lmin, lmax, lget</code> on a list. The Data card shows a list as points, a histogram, a smooth density curve of one value (a kernel estimate, with a Smooth multiplier; the area under it is 1) or a density map of two values, and saves it as CSV.</p>
 </section>
 <section class="topic" id="h-plots" data-title="Plots, sections and typeset" hidden>
@@ -938,6 +939,74 @@ function gauss(n) {
   g = { x, w };
   GL.set(n, g);
   return g;
+}
+// Fredholm / Hammerstein integral equations: solve y(x) on a..b = f(x) + integral(K(x,s)*y(s), s, a, b)
+// Nystrom method on Gauss-Legendre nodes; y(arg) between the nodes uses barycentric interpolation (exact at the nodes)
+function nystInterp(S, x) {
+  if (S.fail) return NaN;
+  const n = S.n, X = S.g.x, Y = S.Y, bw = S.bw, t = (x - S.c) / S.h;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    const d = t - X[i];
+    if (Math.abs(d) < 1e-14) return Y[i];
+    const q = bw[i] / d; num += q * Y[i]; den += q;
+  }
+  return num / den;
+}
+function nystSolve(S, e) {
+  const n = S.n, g = S.g, a = S.lo(e), b = S.hi(e);
+  S.busy = true; S.fail = false;
+  try {
+    if (!(b > a) || !isFinite(a) || !isFinite(b)) { S.fail = true; return; }
+    S.c = (a + b) / 2; S.h = (b - a) / 2;
+    const xs = S.xs, R = new Float64Array(n), Rp = new Float64Array(n), J = new Float64Array(n * n);
+    let Y = S.Y && !S.cold ? Float64Array.from(S.Y) : new Float64Array(n);
+    const resid = (Yc, out) => {
+      S.Y = Yc;
+      for (let i = 0; i < n; i++) { e[xs] = S.c + S.h * g.x[i]; out[i] = Yc[i] - S.rhs(e); }
+    };
+    S.iters = 0; S.cold = false;
+    for (let it = 0; it < 40; it++) {
+      resid(Y, R);
+      let rn = 0, yn = 0;
+      for (let i = 0; i < n; i++) { rn = Math.max(rn, Math.abs(R[i])); yn = Math.max(yn, Math.abs(Y[i])); }
+      if (!isFinite(rn)) { S.fail = true; return; }
+      S.res = rn;
+      if (rn <= 1e-12 * (1 + yn)) break;
+      S.iters = it + 1;
+      for (let j = 0; j < n; j++) {
+        const eps = 1e-6 * (1 + Math.abs(Y[j])), yj = Y[j];
+        Y[j] = yj + eps; resid(Y, Rp); Y[j] = yj;
+        for (let i = 0; i < n; i++) J[i * n + j] = (Rp[i] - R[i]) / eps;
+      }
+      // solve J d = R by Gaussian elimination with partial pivoting
+      const d = Float64Array.from(R);
+      for (let c = 0; c < n; c++) {
+        let pv = c, pm = Math.abs(J[c * n + c]);
+        for (let r = c + 1; r < n; r++) { const v = Math.abs(J[r * n + c]); if (v > pm) { pm = v; pv = r; } }
+        if (!(pm > 1e-300)) { S.fail = true; return; }
+        if (pv !== c) { for (let k = 0; k < n; k++) { const t = J[c * n + k]; J[c * n + k] = J[pv * n + k]; J[pv * n + k] = t; } const t = d[c]; d[c] = d[pv]; d[pv] = t; }
+        for (let r = c + 1; r < n; r++) {
+          const f = J[r * n + c] / J[c * n + c];
+          if (f !== 0) { for (let k = c; k < n; k++) J[r * n + k] -= f * J[c * n + k]; d[r] -= f * d[c]; }
+        }
+      }
+      for (let r = n - 1; r >= 0; r--) { let v = d[r]; for (let k = r + 1; k < n; k++) v -= J[r * n + k] * d[k]; d[r] = v / J[r * n + r]; }
+      for (let i = 0; i < n; i++) Y[i] -= d[i];
+    }
+    S.Y = Y;
+    if (!(S.res <= 1e-6 * (1 + 1))) { /* leave the best effort; flagged below */ }
+    S.fail = !(S.res <= 1e-8 * (1 + Math.max(...Y.map(Math.abs))));
+  } finally { S.busy = false; }
+}
+function nystEnsure(S, e) {
+  if (S.busy) return;
+  const dv = S.dv, dp = S.dp;
+  let same = S.Y && !S.cold;
+  for (let k = 0; same && k < dv.length; k++) if (e[dv[k]] !== dp[k]) same = false;
+  if (same) return;
+  nystSolve(S, e);
+  for (let k = 0; k < dv.length; k++) dp[k] = e[dv[k]];
 }
 // "(a, b)" with the parentheses around the whole right side is a vector field
 function rhsTuple(s) {
@@ -2545,7 +2614,7 @@ function fieldInit(m, y) {
   FRT.oneD = !!g.oneD; FRT.nx = g.nx; FRT.ny = g.ny; FRT.x0 = g.x0; FRT.y0 = g.y0; FRT.dx = g.dx; FRT.dy = g.dy; FRT.periodic = g.bc === 'periodic'; FRT.extrap = g.bc === 'extrapolate';
   FRT.arr = g.names.map(() => new Float64Array(N));
   FRT.dirty = new Uint8Array(g.names.length); GPUHOOK.auth = 'cpu';
-  FRT.tmp = new Float64Array(N); FRT.step = 0; FRT.bad = false; FRT.sums = { step: -1, v: new Map() };
+  FRT.tmp = new Float64Array(N); FRT.step = 0; FRT.bad = false; FRT.pend = false; FRT.sums = { step: -1, v: new Map() };
   m.snapshot(0, y);
   for (const q of g.inits) fieldPass(m, q.k, q.fn, 0, 0);
   fieldRegions(m, 0);
@@ -2625,22 +2694,55 @@ function fieldRegions(m, h) {
     }
   }
 }
-function fieldStep(m, t, y, h) {
-  const g = m.fld, env = m.env;
-  m.snapshot(t, y);
-  for (const q of g.eqs) {
-    if (q.from >= 0) { const a = FRT.arr[q.k], b = FRT.arr[q.from]; for (let c = 0; c < a.length; c++) a[c] += h * b[c]; }
-    else fieldPass(m, q.k, q.fn, h, 1);
-  }
+// the work done after the equations of a step or half step: absorbing edge, walls, solid regions
+function fieldTail(m, hh) {
+  const g = m.fld;
   if (g.edgeIdx) {
     const ei = g.edgeIdx, es = g.edgeS;
-    g.states.forEach(k => { const a = FRT.arr[k]; for (let e = 0; e < ei.length; e++) a[ei[e]] *= Math.max(0, 1 - es[e] * h); });
+    g.states.forEach(k => { const a = FRT.arr[k]; for (let e = 0; e < ei.length; e++) a[ei[e]] *= Math.max(0, 1 - es[e] * hh); });
   }
   if (g.wallIdx) {
     const wi = g.wallIdx;
     g.states.forEach(k => { const a = FRT.arr[k]; for (let e = 0; e < wi.length; e++) a[wi[e]] = 0; });
   }
-  fieldRegions(m, h);
+  fieldRegions(m, hh);
+}
+function fieldEq(m, q, hh) {
+  if (q.from >= 0) { const a = FRT.arr[q.k], b = FRT.arr[q.from]; for (let c = 0; c < a.length; c++) a[c] += hh * b[c]; }
+  else fieldPass(m, q.k, q.fn, hh, 1);
+}
+// scheme verlet: Strang splitting of the equations in the order written (first half, ..., last in full, ..., first half again),
+// which is velocity Verlet / Yee leapfrog. All fields are at the same time after a step. With nosync the closing half step of
+// equation 1 is kept back and merged with the opening half of the next step (flushed by fieldFlush before anything reads the fields).
+function fieldStepV(m, t, y, h, nosync) {
+  const g = m.fld, env = m.env, E = g.eqs, n = E.length, hf = h / 2;
+  m.snapshot(t, y);
+  if (n < 2) { env[0] = t; for (const q of E) fieldEq(m, q, h); fieldTail(m, h); FRT.step++; env[0] = t + h; fieldHelpers(m); return; }
+  env[0] = t;
+  for (let i = 0; i < n - 1; i++) fieldEq(m, E[i], i === 0 && FRT.pend ? h : hf);
+  FRT.pend = false;
+  fieldTail(m, hf); env[0] = t + hf; fieldHelpers(m);
+  fieldEq(m, E[n - 1], h);
+  env[0] = t + h;
+  for (let i = n - 2; i >= 0; i--) {
+    if (i === 0 && nosync) { FRT.pend = true; break; }
+    fieldEq(m, E[i], hf);
+  }
+  fieldTail(m, hf);
+  FRT.step++;
+  fieldHelpers(m);
+}
+function fieldFlush(m, t, h) {
+  if (!FRT.pend) return;
+  FRT.pend = false;
+  const g = m.fld; m.env[0] = t; fieldEq(m, g.eqs[0], h / 2); fieldTail(m, h / 2); FRT.step++; fieldHelpers(m);
+}
+function fieldStep(m, t, y, h, nosync) {
+  const g = m.fld, env = m.env;
+  if (g.scheme === 'verlet') { fieldStepV(m, t, y, h, nosync); return; }
+  m.snapshot(t, y);
+  for (const q of g.eqs) fieldEq(m, q, h);
+  fieldTail(m, h);
   FRT.step++;
   env[0] = t + h;
   fieldHelpers(m);
@@ -2769,7 +2871,7 @@ function gpuFrag(g, NE4, G, body, pre) {
   s += 'float pw(float a, float b) { if (a < 0.0 && b == floor(b)) return (mod(b, 2.0) == 0.0 ? 1.0 : -1.0) * pow(-a, b); return pow(a, b); }\n';
   s += 'float md(float a, float b) { return a - b * floor(a / b); }\nfloat cbrt_(float x) { return sign(x) * pow(abs(x), 1.0 / 3.0); }\n';
   s += g.bc === 'periodic'
-    ? 'ivec2 nbr(ivec2 c) { return ivec2((c.x % uN.x + uN.x) % uN.x, (c.y % uN.y + uN.y) % uN.y); }\n'
+    ? 'ivec2 nbr(ivec2 c) { return c - uN * ivec2(floor(vec2(c) / vec2(uN))); }\n'
     : 'ivec2 nbr(ivec2 c) { return clamp(c, ivec2(0), uN - 1); }\n';
   used.forEach(k => {
     if (g.bc === 'extrapolate') s += 'float F' + k + 'at(ivec2 c) {\n  ivec2 q = clamp(c, ivec2(0), uN - 1);\n  float v = texelFetch(uF' + k + ', q, 0).r;\n' +
@@ -2807,6 +2909,7 @@ function gpuBuild(m) {
     if (q.from >= 0) { G.used.add(q.from); add(q.k, 'f' + q.k + ' + uH * f' + q.from, G, false); }
     else add(q.k, 'f' + q.k + ' + uH * (' + glslExpr(q.src, g.fres, G) + ')', G, false);
   }
+  const nEq = passes.length;
   if (g.bc === 'wall' || g.bc === 'absorb') {
     for (const k of g.states) {
       const G = mkG(); G.used.add(k);
@@ -2834,8 +2937,23 @@ function gpuBuild(m) {
       add(k, body, G, false, pre);
     }
   }
+  const nTail = passes.length;
   for (const h of g.helpers) { const G = mkG(); add(h.k, glslExpr(h.src, g.fres, G), G, true); }
-  return { passes, NE4 };
+  let seq = null;
+  if (g.scheme === 'verlet' && nEq >= 2) {            // Strang sweeps, see fieldStepV: hs scales the step, tl is the time level (0: t, 1: t + h/2, 2: t + h)
+    seq = [];
+    const tail = tl => { for (let i = nEq; i < nTail; i++) seq.push({ i, hs: 0.5, tl }); }, help = tl => { for (let i = nTail; i < passes.length; i++) seq.push({ i, hs: 0.5, tl }); };
+    for (let i = 0; i < nEq - 1; i++) seq.push({ i, hs: 0.5, tl: 0, role: i === 0 ? 'open' : null });
+    tail(0); help(1);
+    seq.push({ i: nEq - 1, hs: 1, tl: 1 });
+    for (let i = nEq - 2; i >= 0; i--) seq.push({ i, hs: 0.5, tl: 2, role: i === 0 ? 'close' : null });
+    tail(2); help(2);
+    seq.merge = nTail === nEq;
+    seq.flush = [{ i: 0, hs: 0.5, tl: 0 }];
+    for (let i = nEq; i < nTail; i++) seq.flush.push({ i, hs: 0.5, tl: 0 });
+    for (let i = nTail; i < passes.length; i++) seq.flush.push({ i, hs: 0.5, tl: 0 });
+  }
+  return { passes, NE4, seq };
 }
 
 function buildModel(T0) {
@@ -2951,7 +3069,7 @@ function buildModel(T0) {
   }
 
   // fields on a grid: grid / boundary / scalar / init / rate equations / helper fields
-  const fp = { grid: null, bc: { kind: 'reflect', w: 12, s: 8 }, decl: [], inits: [], rates: [], helpers: [], regs: [] };
+  const fp = { grid: null, scheme: 'euler', bc: { kind: 'reflect', w: 12, s: 8 }, decl: [], inits: [], rates: [], helpers: [], regs: [] };
   const pOnly = n => (pScope.has(n) ? pScope.get(n) : -1);
   for (const L of cleanLines(T.fields || '')) {
     try {
@@ -2973,6 +3091,10 @@ function buildModel(T0) {
         if (nx < 4 || ny < 4 || nx > 400 || ny > 400 || nx * ny > 90000) throw new Error('Use between 4 and 400 points per side, and at most 90000 points in total');
         if (!(b[1] > b[0] && b[3] > b[2])) throw new Error('The grid ranges must increase, as in -5..5');
         fp.grid = { nx, ny, x0: b[0], x1: b[1], y0: b[2], y1: b[3] };
+      } else if ((m = /^scheme\b\s*(.*)$/i.exec(L.s))) {
+        const w = m[1].trim().toLowerCase();
+        if (w !== 'verlet' && w !== 'euler' && w !== 'leapfrog') throw new Error('Scheme can be euler (the default: equations run in the order written) or verlet (second order: all fields at the same time)');
+        fp.scheme = w === 'euler' ? 'euler' : 'verlet';
       } else if ((m = /^boundary\b\s*(.*)$/i.exec(L.s))) {
         const w = m[1].trim().split(/\s+/);
         if (!/^(reflect|periodic|absorb|wall|extrapolate|free)$/i.test(w[0])) throw new Error('Boundary can be reflect, wall, periodic, extrapolate or absorb [width in cells] [strength]');
@@ -3020,8 +3142,37 @@ function buildModel(T0) {
     if (!fp.grid) err('fields', 1, 'Add a grid line, such as: grid 80 x 80 on -5..5, -5..5');
     ctx.fld = { idx: fidx };
   }
+  const solveDefs = [];
   for (const L of cleanLines(T.funcs || '')) {
     try {
+      const sm = /^solve\s+(\S.*)$/i.exec(L.s);
+      if (sm) {
+        const mm = new RegExp('^(' + NAME + ')\\s*\\(\\s*(' + NAME + ')\\s*\\)\\s+on\\s+(.+?)\\s*\\.\\.\\s*(.+?)(?:\\s+nodes\\s+(\\d+))?\\s*=\\s*(.+)$', 'u').exec(sm[1]);
+        if (!mm) throw new Error('Write it as: solve y(x) on 0..1 = f(x) + integral(K(x, s)*y(s), s, 0, 1)   (optionally: ... on 0..1 nodes 32 = ...)');
+        const nm = mm[1], av = mm[2], nn = mm[5] ? +mm[5] : 32;
+        if (reserved(nm) || fns.has(nm) || defined.has(nm)) throw new Error("The name '" + nm + "' is already taken");
+        if (reserved(av)) throw new Error("'" + av + "' is a built-in name");
+        if (nn < 4 || nn > 64) throw new Error('Use between 4 and 64 nodes');
+        const S = { n: nn, g: gauss(nn), Y: null, cold: true, busy: false, fail: false, c: 0, h: 1, xs: alloc(), res: 0, iters: 0, name: nm };
+        S.bw = Float64Array.from(S.g.x, (z, i) => (i % 2 ? -1 : 1) * Math.sqrt((1 - z * z) * S.g.w[i]));
+        const ys = alloc();
+        fns.set(nm, { arity: 1, sl: [ys], body: e => { const x = e[ys]; nystEnsure(S, e); return nystInterp(S, x); }, src: mm[6], resF: resolve, solver: S });
+        const loc = n => (n === av ? S.xs : resolve(n));
+        S.lo = compileExpr(mm[3], resolve, ctx); S.hi = compileExpr(mm[4], resolve, ctx);
+        S.rhs = compileExpr(mm[6], loc, ctx);
+        const deps = new Set(), seen = new Set(), scan = src => {
+          for (const tk of tokenize(src)) {
+            if (tk.t !== 'id') continue;
+            const r = resolve(tk.v);
+            if (r >= 0) deps.add(r);
+            if (fns.has(tk.v) && !seen.has(tk.v)) { seen.add(tk.v); const f = fns.get(tk.v); if (f.src && f !== fns.get(nm)) scan(f.src); }
+          }
+        };
+        scan(mm[3]); scan(mm[4]); scan(mm[6]);
+        S.dv = Array.from(deps); S.dp = new Array(S.dv.length).fill(NaN);
+        solveDefs.push({ name: nm, arg: av, a: mm[3], b: mm[4], n: nn, rhs: mm[6], S });
+        continue;
+      }
       const k = L.s.indexOf('=');
       if (k < 0) throw new Error('Write a function as f(x) = expression');
       const head = L.s.slice(0, k).trim(), m = RE_FDEF.exec(head);
@@ -3142,7 +3293,7 @@ function buildModel(T0) {
     const g = fp.grid;
     fld = {
       idx: fidx, names: fnames, kind: fkind, slot, xs, ys, nx: g.nx, ny: g.ny, x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1,
-      dx: (g.x1 - g.x0) / (g.nx - 1), dy: (g.y1 - g.y0) / (g.ny - 1), bc: fp.bc.kind, absW: fp.bc.w, absS: fp.bc.s,
+      dx: (g.x1 - g.x0) / (g.nx - 1), dy: (g.y1 - g.y0) / (g.ny - 1), bc: fp.bc.kind, absW: fp.bc.w, absS: fp.bc.s, scheme: fp.scheme,
       eqs: [], inits: [], helpers: [], states: [], edgeIdx: null, edgeS: null, oneD: !!g.oneD
     };
     fld.fres = fres; fld.fns = fns;
@@ -3332,7 +3483,7 @@ function buildModel(T0) {
     model: {
       memSlots, memHelp: memSlots.some(i => i >= hBase), ind, stateNames, helperNames, seriesNames, serIdx, nS, nP, nH, pBase, hBase, env, f, snapshot, helperFns, chain, rhs, nI,
       params: params.map((p, j) => ({ name: p.name, src: p.src, slot: pBase + j, value: env[pBase + j] })),
-      shapes, runsSlot, lists: listDecls, seed: seedVal, ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
+      shapes, runsSlot, lists: listDecls, seed: seedVal, ic, icParams, draws, curves, stopFn, fields: fieldDefs, shades: shadeDefs, solves: solveDefs, viewBox, events, buttons, fld, vecs: X.vecs, cxs: X.cxs
     }
   };
 }
@@ -4230,6 +4381,7 @@ const PRESET_JSON = [
     ],
     "actions": [],
     "fields": [
+      "scheme verlet",
       "grid 96 x 96 on -6..6, -6..6",
       "boundary absorb 10 6",
       "vector E, B",
@@ -4266,6 +4418,51 @@ const PRESET_JSON = [
         "gpu": true,
         "gpuLag": 1
       }
+    }
+  },
+  {
+    "id": "fredholm-equations",
+    "name": "Fredholm integral equations: linear and nonlinear (Nyström solver)",
+    "app": "ode-sandbox",
+    "version": 1,
+    "equations": [
+      "# The kernel strength moves with time, so the first equation is solved again at every step.",
+      "y05 = y(0.5)",
+      "# Equation 2 has the closed form z = 1 + m x/2, with m = integral of s z(s)^2. The check below stays near 0.",
+      "m = integral(s*z(s)^2, s, 0, 1, 32)",
+      "errz = z(1) - (1 + 0.5*m)",
+      "z05 = z(0.5)"
+    ],
+    "functions": [
+      "# solve NAME(x) on a..b = f(x) + integral(K(x, s)*NAME(s), s, a, b)   Nystrom method on Gauss-Legendre nodes (nodes N optional, default 32)",
+      "solve y(x) on 0..1 = cos(3*x) + (0.5 + 0.45*sin(t))*integral(exp(-(x - s)^2)*y(s), s, 0, 1, 32)",
+      "# nonlinear (Hammerstein) equation, solved by Newton iteration",
+      "solve z(x) on 0..1 = 1 + 0.5*integral(x*s*z(s)^2, s, 0, 1, 32)"
+    ],
+    "parameters": [],
+    "initial": [],
+    "draw": [
+      "curve ycurve: u",
+      "curve zcurve: v"
+    ],
+    "actions": [],
+    "fields": [
+      "grid 101 on 0..1",
+      "u = y(x)",
+      "v = z(x)"
+    ],
+    "settings": {
+      "dt": 0.02,
+      "speed": 1,
+      "window": 20,
+      "trail": 0,
+      "joinPoints": false,
+      "show": [
+        "y05",
+        "z05",
+        "errz"
+      ],
+      "phase": []
     }
   },
   {
@@ -5797,11 +5994,18 @@ function advance(n) {
   if (FRT.bad && !stopped) halt('diverged');
 }
 function advanceCore(n, gpu) {
+  advanceCore0(n, gpu);
+  if (model.fld && model.fld.scheme === 'verlet') { if (gpu && GPU.on) gpuFlush(model, sim.t, dt); else fieldFlush(model, sim.t, dt); }
+}
+function advanceCore0(n, gpu) {
   const s = sim.scratch, nS = model.nS, fl = model.fld, t0 = fl ? performance.now() : 0;
+  // with scheme verlet the closing half step is merged into the next step unless something reads the fields after this step
+  const keep = !!(fl && fl.scheme === 'verlet') && !(fl.edgeIdx || fl.wallIdx || (fl.regs && fl.regs.length)) && !(nS || model.events.length || model.stopFn || model.memSlots.length || (gpu && GPU.hot.size));
   for (let i = 0; i < n; i++) {
     if (fl) {
       if (!gpu && i > 0 && (i & 1) === 0 && performance.now() - t0 > 14) { acc = 0; return; }
-      if (gpu) gpuStep(model, sim.t, sim.y, dt); else fieldStep(model, sim.t, sim.y, dt);
+      const ns = keep && i < n - 1 && (!model.helperNames.length || (sim.steps + 1) % recEvery !== 0);
+      if (gpu) gpuStep(model, sim.t, sim.y, dt, ns); else fieldStep(model, sim.t, sim.y, dt, ns);
       if (FRT.bad) { halt('diverged'); return; }
     }
     rk4(model, sim.t, sim.y, dt, s);
@@ -5881,7 +6085,7 @@ function gpuAttach(m) {
   if (!gpuContext()) { fail(GPU.bad); return; }
   try {
     const plan = gpuBuild(m);
-    plan.runs = plan.passes.map(ps => Object.assign({}, ps, { P: gpuProgram(ps.src) }));
+    plan.runs = plan.passes.map(ps => Object.assign({}, ps, { P: gpuProgram(ps.src) })); GPU.pend = false;
     const gl = GPU.gl;
     if (!GPU.ubo) { GPU.ubo = gl.createBuffer(); }
     gl.bindBuffer(gl.UNIFORM_BUFFER, GPU.ubo);
@@ -6139,7 +6343,28 @@ function gpuProbe(m) {
     gl.bindBuffer(PK, null);
   }
 }
-function gpuStep(m, t, y, h) {
+function gpuRunSeq(list, plan, t, h, nosync) {
+  const gl = GPU.gl, g = GPU.mfld || null;
+  let tl = -1;
+  for (const d of list) {
+    if (d.role === 'close' && nosync) { GPU.pend = true; continue; }
+    let hs = d.hs;
+    if (d.role === 'open' && GPU.pend) { hs = 1; GPU.pend = false; }
+    if (d.tl !== tl) { tl = d.tl; GPU.ef[0] = t + tl * h / 2; gl.bufferSubData(gl.UNIFORM_BUFFER, 0, GPU.ef); }
+    GPU.draw(plan.runs[d.i], h * hs);
+  }
+}
+function gpuFlush(m, t, h) {
+  if (!GPU.pend || !GPU.plan || !GPU.plan.seq) { GPU.pend = false; return; }
+  GPU.pend = false;
+  const gl = GPU.gl, g = m.fld;
+  gl.bindBuffer(gl.UNIFORM_BUFFER, GPU.ubo); gl.bindVertexArray(GPU.vao); gl.viewport(0, 0, g.nx, g.ny);
+  gpuRunSeq(GPU.plan.seq.flush, GPU.plan, t, h, false);
+  FRT.step++; FRT.dirty.fill(1);
+  gpuProbe(m);
+  if (GPU.hot.size) gpuPrefetch(m);
+}
+function gpuStep(m, t, y, h, nosync) {
   const gl = GPU.gl, g = m.fld, plan = GPU.plan;
   if (GPUHOOK.auth !== 'gpu') { gpuUpload(m); if (!GPU.on) { fieldStep(m, t, y, h); return; } }
   if (!GPU.bound) {
@@ -6153,18 +6378,24 @@ function gpuStep(m, t, y, h) {
   gl.bufferSubData(gl.UNIFORM_BUFFER, 0, ef);
   gl.bindVertexArray(GPU.vao);
   gl.viewport(0, 0, g.nx, g.ny);
-  let late = false;
-  for (const r of plan.runs) {
-    if (r.late && !late) { late = true; ef[0] = t + h; gl.bufferSubData(gl.UNIFORM_BUFFER, 0, ef); }
+  GPU.draw = (r, hh) => {
     const P = r.P;
     gl.useProgram(P.pr);
-    if (P.h !== h) { gl.uniform1f(P.uH, h); P.h = h; }
+    if (P.h !== hh) { gl.uniform1f(P.uH, hh); P.h = hh; }
     if (P.gs !== g.sig) { gl.uniform2i(P.uN, g.nx, g.ny); gl.uniform4f(P.uGeo, g.x0, g.y0, g.dx, g.dy); P.gs = g.sig; }
     const k = r.k;
     gl.bindFramebuffer(gl.FRAMEBUFFER, GPU.fbo[k][1 - GPU.cur[k]]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     GPU.cur[k] ^= 1;
     gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, GPU.tex[k][GPU.cur[k]]);
+  };
+  if (plan.seq) gpuRunSeq(plan.seq, plan, t, h, nosync);
+  else {
+    let late = false;
+    for (const r of plan.runs) {
+      if (r.late && !late) { late = true; ef[0] = t + h; gl.bufferSubData(gl.UNIFORM_BUFFER, 0, ef); }
+      GPU.draw(r, h);
+    }
   }
   FRT.step++;
   env[0] = t + h;
@@ -7642,17 +7873,22 @@ function drawScene() {
     if (cnt < 1 || d.gx) return;
     const DX = sim.dx[k], DY = sim.dy[k], stride = Math.max(1, Math.floor(cnt / 240));
     ctx.strokeStyle = cc('draw:' + (d.label || '#' + (k + 1)), theme.series[k % 8]);
-    let px = sx(DX[start]), py = sy(DY[start]);
+    // the fading trail is drawn as TB strokes of equal opacity (one path per band), not one stroke per segment: far fewer canvas calls
+    const TB = 12;
+    let px = sx(DX[start]), py = sy(DY[start]), band = -1, open = false;
     for (let i = start + stride; ; i += stride) {
       const last = i >= n - 1, idx = last ? n - 1 : i;
       const x = sx(DX[idx]), y = sy(DY[idx]);
       if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(px) && Number.isFinite(py)) {
-        ctx.globalAlpha = 0.1 + 0.8 * ((idx - start) / cnt);
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
-      }
+        const bd = Math.min(TB - 1, Math.floor(TB * (idx - start) / cnt));
+        if (bd !== band) { if (open) ctx.stroke(); band = bd; ctx.globalAlpha = 0.1 + 0.8 * ((bd + 0.5) / TB); ctx.beginPath(); open = false; }
+        if (!open) { ctx.moveTo(px, py); open = true; }
+        ctx.lineTo(x, y);
+      } else if (open) { ctx.stroke(); ctx.beginPath(); open = false; }
       px = x; py = y;
       if (last) break;
     }
+    if (open) ctx.stroke();
   });
   ctx.globalAlpha = 1;
   drawPoints(ctx, sx, sy);
